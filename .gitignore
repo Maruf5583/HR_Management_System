@@ -13,12 +13,11 @@ readme.md.text
 *.md.txt
 *.md.text
 tests/
-wwwroot/uploads/
+**/wwwroot/uploads/
 keys/
 
 ## Visual Studio & IDE files
 .vs/
-.vscode/
 *.suo
 *.user
 *.userosscache
@@ -60,3 +59,5 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+config.bat
+node_modules
