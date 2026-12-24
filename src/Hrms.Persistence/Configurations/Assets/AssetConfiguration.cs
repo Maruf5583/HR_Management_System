@@ -10,7 +10,6 @@ public class AssetConfiguration : IEntityTypeConfiguration<Asset>
     {
         builder.ToTable("Assets", t =>
         {
-            t.HasCheckConstraint("CK_Assets_Category", "[Category] IN ('Laptop','Monitor','Phone','SIM','IDCard','Other')");
             t.HasCheckConstraint("CK_Assets_Condition", "[Condition] IN ('New','Good','Fair','Damaged')");
             t.HasCheckConstraint("CK_Assets_Status", "[Status] IN ('Available','Assigned','InRepair','Retired')");
         });
@@ -34,7 +33,6 @@ public class AssetConfiguration : IEntityTypeConfiguration<Asset>
             .IsRequired();
 
         builder.Property(a => a.Category)
-            .HasConversion<string>()
             .HasMaxLength(30)
             .IsRequired();
 

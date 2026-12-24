@@ -106,8 +106,6 @@ namespace Hrms.Persistence.Migrations
 
                     b.ToTable("Assets", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Assets_Category", "[Category] IN ('Laptop','Monitor','Phone','SIM','IDCard','Other')");
-
                             t.HasCheckConstraint("CK_Assets_Condition", "[Condition] IN ('New','Good','Fair','Damaged')");
 
                             t.HasCheckConstraint("CK_Assets_Status", "[Status] IN ('Available','Assigned','InRepair','Retired')");
@@ -159,6 +157,45 @@ namespace Hrms.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_AssetAssignments_Return", "[ReturnedAtUtc] IS NULL OR [ReturnedAtUtc] >= [AssignedAtUtc]");
                         });
+                });
+
+            modelBuilder.Entity("Hrms.Assets.Domain.Entities.AssetCategory", b =>
+                {
+                    b.Property<Guid>("AssetCategoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<bool>("RequiresSerialNumber")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("AssetCategoryId")
+                        .HasName("PK_AssetCategories");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_AssetCategories_Name");
+
+                    b.ToTable("AssetCategories", (string)null);
                 });
 
             modelBuilder.Entity("Hrms.Assets.Domain.Entities.AssetRequest", b =>

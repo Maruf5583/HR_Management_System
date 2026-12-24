@@ -16,6 +16,7 @@ public static class AssetsModule
         services.AddScoped<IAssetRepository, AssetRepository>();
         services.AddScoped<IAssetAssignmentRepository, AssetAssignmentRepository>();
         services.AddScoped<IAssetService, AssetService>();
+        services.AddScoped<IAssetCategoryService, AssetCategoryService>();
         services.AddScoped<IAssetLookup, AssetLookupService>();
 
         services.AddValidatorsFromAssemblyContaining<CreateAssetValidator>();

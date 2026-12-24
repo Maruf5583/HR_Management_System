@@ -76,6 +76,7 @@ public class HrmsDbContext : IdentityDbContext<ApplicationUser, ApplicationRole,
 
     // Assets Module
     public DbSet<Asset> Assets => Set<Asset>();
+    public DbSet<AssetCategory> AssetCategories => Set<AssetCategory>();
     public DbSet<AssetAssignment> AssetAssignments => Set<AssetAssignment>();
     public DbSet<AssetRequest> AssetRequests => Set<AssetRequest>();
 

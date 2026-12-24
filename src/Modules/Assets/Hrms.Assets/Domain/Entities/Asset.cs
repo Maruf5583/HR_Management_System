@@ -8,7 +8,7 @@ public class Asset : AuditableEntity
     public Guid AssetId { get; set; }
     public string AssetTag { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public AssetCategory Category { get; set; }
+    public string Category { get; set; } = string.Empty;
     public string? SerialNumber { get; set; }
     public DateOnly? PurchaseDate { get; set; }
     public AssetCondition Condition { get; set; } = AssetCondition.New;
@@ -22,7 +22,7 @@ public class Asset : AuditableEntity
     public static Asset Create(
         string assetTag,
         string name,
-        AssetCategory category,
+        string category,
         string? serialNumber,
         DateOnly? purchaseDate,
         AssetCondition condition,
@@ -44,7 +44,7 @@ public class Asset : AuditableEntity
 
     public void UpdateDetails(
         string name,
-        AssetCategory category,
+        string category,
         string? serialNumber,
         DateOnly? purchaseDate,
         AssetCondition condition,

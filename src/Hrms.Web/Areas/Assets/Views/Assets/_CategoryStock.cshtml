@@ -1,0 +1,46 @@
+@using Hrms.Web.Infrastructure
+@model IReadOnlyList<AssetCategorySummaryDto>
+
+<div class="panel mb-3">
+    <div class="panel-head">
+        <h2 class="panel-title">Stock by category</h2>
+        <a asp-controller="AssetCategories" asp-action="Index" class="small fw-semibold text-decoration-none"><i class="bi bi-plus-lg"></i> Manage categories</a>
+    </div>
+    <div class="panel-body">
+        <div class="stock-grid">
+            @foreach (var category in Model)
+            {
+                <div class="stock-card">
+                    <a class="stock-head" asp-controller="Assets" asp-action="Index" asp-route-category="@category.Name" title="Show only @category.Name">
+                        <span class="stock-icon"><i class="bi @AssetCategoryIcon.For(category.Name)"></i></span>
+                        <span class="stock-name">@category.Name</span>
+                        <span class="stock-total">@category.Total</span>
+                    </a>
+                    <div class="stock-status">
+                        <span><b class="text-success">@category.Available</b> available</span>
+                        <span><b class="text-primary">@category.Assigned</b> assigned</span>
+                        <span><b class="text-warning">@category.InRepair</b> in repair</span>
+                        <span><b class="text-muted">@category.Retired</b> retired</span>
+                    </div>
+                    @if (category.Total > 0)
+                    {
+                        <details class="stock-serials">
+                            <summary>Serial numbers (@category.SerialCount of @category.Total)</summary>
+                            <ul>
+                                @foreach (var unit in category.Units)
+                                {
+                                    <li>
+                                        <a asp-controller="Assets" asp-action="Details" asp-route-id="@unit.AssetId">
+                                            <span class="font-monospace">@(unit.SerialNumber ?? "No serial")</span>
+                                            <span class="text-muted">@unit.AssetTag · @unit.Status</span>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

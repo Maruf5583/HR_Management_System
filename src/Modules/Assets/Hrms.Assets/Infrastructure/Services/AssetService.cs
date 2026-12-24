@@ -69,10 +69,21 @@ public class AssetService : IAssetService
             return Result.Failure<Guid>(new Error("Asset.DuplicateSerial", $"Serial number '{command.SerialNumber}' is already registered."));
         }
 
+        var category = await _dbContext.AssetCategories.AsNoTracking().FirstOrDefaultAsync(c => c.Name == command.Category, ct);
+        if (category == null)
+        {
+            return Result.Failure<Guid>(new Error("Asset.UnknownCategory", "Please select a category from the list."));
+        }
+
+        if (category.RequiresSerialNumber && string.IsNullOrWhiteSpace(command.SerialNumber))
+        {
+            return Result.Failure<Guid>(new Error("Asset.SerialRequired", $"A serial number is required for {category.Name}."));
+        }
+
         var asset = Asset.Create(
             command.AssetTag,
             command.Name,
-            command.Category,
+            category.Name,
             command.SerialNumber,
             command.PurchaseDate,
             command.Condition,
@@ -112,6 +123,19 @@ public class AssetService : IAssetService
             return transitionValidation;
         }
 
+        var category = await _dbContext.AssetCategories.AsNoTracking().FirstOrDefaultAsync(c => c.Name == command.Category, ct);
+        if (category == null)
+        {
+            return Result.Failure(new Error("Asset.UnknownCategory", "Please select a category from the list."));
+        }
+
+        // Older records without a serial stay editable; a serial cannot be removed, or skipped on a category change
+        if (category.RequiresSerialNumber && string.IsNullOrWhiteSpace(command.SerialNumber)
+            && (asset.SerialNumber != null || asset.Category != category.Name))
+        {
+            return Result.Failure(new Error("Asset.SerialRequired", $"A serial number is required for {category.Name}."));
+        }
+
         // Set concurrency token
         _dbContext.Assets.Entry(asset).Property(a => a.RowVersion).OriginalValue = command.RowVersion;
 
@@ -119,7 +143,7 @@ public class AssetService : IAssetService
         {
             asset.UpdateDetails(
                 command.Name,
-                command.Category,
+                category.Name,
                 command.SerialNumber,
                 command.PurchaseDate,
                 command.Condition,
@@ -209,7 +233,7 @@ public class AssetService : IAssetService
 
     public async Task<PagedResult<AssetListItemDto>> GetAssetsAsync(
         string? search,
-        AssetCategory? category,
+        string? category,
         AssetStatus? status,
         int page,
         int pageSize,
@@ -227,9 +251,9 @@ public class AssetService : IAssetService
                                      (a.SerialNumber != null && a.SerialNumber.ToLower().Contains(s)));
         }
 
-        if (category.HasValue)
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            query = query.Where(a => a.Category == category.Value);
+            query = query.Where(a => a.Category == category);
         }
 
         if (status.HasValue)
@@ -463,7 +487,7 @@ public class AssetService : IAssetService
             AssetId = r.AssetId,
             AssetTag = r.Asset?.AssetTag ?? "N/A",
             AssetName = r.Asset?.Name ?? "N/A",
-            Category = r.Asset?.Category ?? AssetCategory.Other,
+            Category = r.Asset?.Category ?? "Other",
             EmployeeId = r.EmployeeId,
             IssueType = r.IssueType,
             Description = r.Description,
@@ -538,7 +562,7 @@ public class AssetService : IAssetService
                 AssetId = r.AssetId,
                 AssetTag = r.Asset?.AssetTag ?? "N/A",
                 AssetName = r.Asset?.Name ?? "N/A",
-                Category = r.Asset?.Category ?? AssetCategory.Other,
+                Category = r.Asset?.Category ?? "Other",
                 EmployeeId = r.EmployeeId,
                 EmployeeName = emp?.FullName ?? "Staff Employee",
                 EmployeeCode = emp?.EmployeeCode ?? "-",
@@ -575,8 +599,16 @@ public class AssetService : IAssetService
         var assets = await _dbContext.Assets.AsNoTracking().ToListAsync(ct);
         var pendingCount = await _dbContext.AssetRequests.CountAsync(r => r.Status == AssetRequestStatus.Pending, ct);
 
-        var categoryCounts = Enum.GetValues<AssetCategory>()
-            .ToDictionary(c => c, c => assets.Count(a => a.Category == c));
+        var categoryNames = await _dbContext.AssetCategories.AsNoTracking().Select(c => c.Name).ToListAsync(ct);
+        var categorySummaries = categoryNames
+            .Select(name => new AssetCategorySummaryDto(name, assets
+                .Where(a => string.Equals(a.Category, name, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(a => a.AssetTag)
+                .Select(a => new AssetSerialDto(a.AssetId, a.AssetTag, a.SerialNumber, a.Status))
+                .ToList()))
+            .OrderByDescending(c => c.Total)
+            .ThenBy(c => c.Name)
+            .ToList();
 
         var conditionCounts = Enum.GetValues<AssetCondition>()
             .ToDictionary(c => c, c => assets.Count(a => a.Condition == c));
@@ -600,7 +632,7 @@ public class AssetService : IAssetService
                 AssetId = a.AssetId,
                 AssetTag = a.Asset?.AssetTag ?? "N/A",
                 Name = a.Asset?.Name ?? "N/A",
-                Category = a.Asset?.Category ?? AssetCategory.Other,
+                Category = a.Asset?.Category ?? "Other",
                 Condition = a.Asset?.Condition ?? AssetCondition.Good,
                 Status = a.Asset?.Status ?? AssetStatus.Assigned,
                 CurrentEmployeeId = a.EmployeeId,
@@ -618,7 +650,7 @@ public class AssetService : IAssetService
             InRepairAssets = assets.Count(a => a.Status == AssetStatus.InRepair),
             RetiredAssets = assets.Count(a => a.Status == AssetStatus.Retired),
             PendingRequestsCount = pendingCount,
-            CategoryCounts = categoryCounts,
+            CategorySummaries = categorySummaries,
             ConditionCounts = conditionCounts,
             RecentRequests = recentRequestsPaged.Items.ToList(),
             RecentAssignments = assignmentDtos

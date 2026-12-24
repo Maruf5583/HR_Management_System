@@ -163,7 +163,7 @@ public record EmployeeReportItemDto(
 // 5. Asset Report Models
 // ==========================================
 public record AssetReportFilter(
-    Assets.Domain.Enums.AssetCategory? Category,
+    string? Category,
     Assets.Domain.Enums.AssetStatus? Status,
     Guid? DepartmentId
 );
@@ -171,7 +171,7 @@ public record AssetReportFilter(
 public record AssetReportItemDto(
     string AssetTag,
     string Name,
-    Assets.Domain.Enums.AssetCategory Category,
+    string Category,
     string? SerialNumber,
     DateOnly? PurchaseDate,
     Assets.Domain.Enums.AssetCondition Condition,

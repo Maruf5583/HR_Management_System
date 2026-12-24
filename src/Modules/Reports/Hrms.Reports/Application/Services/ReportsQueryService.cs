@@ -496,9 +496,9 @@ public class ReportsQueryService : IReportsQueryService
                         AssignedAtUtc = openAssign != null ? (DateTime?)openAssign.AssignedAtUtc : null
                     };
 
-        if (filter.Category.HasValue)
+        if (!string.IsNullOrWhiteSpace(filter.Category))
         {
-            query = query.Where(x => x.Category == filter.Category.Value);
+            query = query.Where(x => x.Category == filter.Category);
         }
 
         if (filter.Status.HasValue)

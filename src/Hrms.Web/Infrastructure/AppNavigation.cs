@@ -82,7 +82,11 @@ public static class AppNavigation
                 Page("Designations", "Employees", "Designations", "Index", Permissions.Employees.Manage),
                 Page("Grades & Salary", "Employees", "Grades", "Index", Permissions.Employees.Manage)
             }),
-            Single("Assets", "bi-box-seam", "Assets", "Assets", "Index", Permissions.Assets.Manage, except: new[] { "My", "Requests" })
+            new("Assets", "bi-box-seam", new[]
+            {
+                new NavPage("Inventory", "Assets", "Assets", "Index", new[] { Permissions.Assets.Manage }, ExceptActions: new[] { "My", "Requests" }),
+                Page("Categories", "Assets", "AssetCategories", "Index", Permissions.Assets.Manage)
+            })
         };
         yield return new NavSection("Management", people);
 

@@ -107,15 +107,7 @@
                                 _ => "bg-secondary-subtle text-secondary"
                             };
 
-                            var catIcon = req.Category switch
-                            {
-                                AssetCategory.Laptop => "bi-laptop",
-                                AssetCategory.Monitor => "bi-display",
-                                AssetCategory.Phone => "bi-phone",
-                                AssetCategory.SIM => "bi-sim",
-                                AssetCategory.IDCard => "bi-person-badge",
-                                _ => "bi-box-seam"
-                            };
+                            var catIcon = Hrms.Web.Infrastructure.AssetCategoryIcon.For(req.Category);
 
                             <tr>
                                 <td class="ps-4">

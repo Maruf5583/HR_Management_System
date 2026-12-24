@@ -3,9 +3,9 @@
     ViewData["Title"] = "Asset Inventory";
     ViewData["Subtitle"] = "Track, allocate, and monitor physical equipment and workplace inventory";
     var search = ViewBag.Search as string;
-    var currentCategory = ViewBag.Category as AssetCategory?;
+    var currentCategory = ViewBag.Category as string;
     var currentStatus = ViewBag.Status as AssetStatus?;
-    var hasActiveFilters = !string.IsNullOrEmpty(search) || currentCategory.HasValue || currentStatus.HasValue;
+    var hasActiveFilters = !string.IsNullOrEmpty(search) || (currentCategory != null) || currentStatus.HasValue;
     var metrics = ViewBag.Metrics as AssetDashboardMetricsDto;
     var totalCount = metrics?.TotalAssets ?? Model.TotalCount;
     var deployedCount = metrics?.AssignedAssets ?? 0;
@@ -66,9 +66,14 @@
     </div>
 </div>
 
+@if (metrics != null)
+{
+    <partial name="_CategoryStock" model="metrics.CategorySummaries" />
+}
+
 <!-- EmplowHR-Inspired Unified Filter Bar (Clean No-Icon Dropdowns) -->
 <form method="get" class="table-filter-bar mb-3" id="assetsFilterForm">
-    <input type="hidden" name="category" id="hiddenCategory" value="@(currentCategory?.ToString() ?? "")" />
+    <input type="hidden" name="category" id="hiddenCategory" value="@(currentCategory ?? "")" />
     <input type="hidden" name="status" id="hiddenStatus" value="@(currentStatus?.ToString() ?? "")" />
 
     <!-- Search Input -->
@@ -79,8 +84,8 @@
 
     <!-- Category Pill Dropdown (No Icon) -->
     <div class="dropdown">
-        <button class="filter-pill-dropdown @(currentCategory.HasValue ? "is-filtered" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <span>@(currentCategory.HasValue ? currentCategory.Value.ToString() : "All Categories")</span>
+        <button class="filter-pill-dropdown @((currentCategory != null) ? "is-filtered" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span>@(currentCategory ?? "All Categories")</span>
             <i class="bi bi-chevron-down chevron-icon ms-1"></i>
         </button>
         <div class="dropdown-menu filter-dropdown-menu shadow-sm" style="min-width: 220px;">
@@ -90,14 +95,14 @@
             </div>
             <ul class="filter-dropdown-list list-unstyled mb-0">
                 <li>
-                    <a class="dropdown-item @(!currentCategory.HasValue ? "active" : "")" href="javascript:void(0)" onclick="setCategoryFilter('')">
+                    <a class="dropdown-item @(!(currentCategory != null) ? "active" : "")" href="javascript:void(0)" onclick="setCategoryFilter('')">
                         <span>All Categories</span>
-                        @if (!currentCategory.HasValue) { <i class="bi bi-check2 ms-auto"></i> }
+                        @if (!(currentCategory != null)) { <i class="bi bi-check2 ms-auto"></i> }
                     </a>
                 </li>
-                @foreach (var cat in Enum.GetValues<AssetCategory>())
+                @foreach (var cat in (IReadOnlyList<string>)ViewBag.Categories)
                 {
-                    var isSelected = currentCategory == cat;
+                    var isSelected = string.Equals(currentCategory, cat, StringComparison.OrdinalIgnoreCase);
                     <li>
                         <a class="dropdown-item @(isSelected ? "active" : "")" href="javascript:void(0)" onclick="setCategoryFilter('@cat')">
                             <span>@cat</span>

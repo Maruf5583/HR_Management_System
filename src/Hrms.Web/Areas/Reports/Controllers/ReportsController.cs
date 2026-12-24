@@ -215,7 +215,7 @@ public class ReportsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Assets(
-        AssetCategory? category,
+        string? category,
         AssetStatus? status,
         Guid? departmentId)
     {
@@ -227,6 +227,8 @@ public class ReportsController : Controller
             .OrderBy(d => d.Name)
             .Select(d => new { d.DepartmentId, d.Name })
             .ToListAsync();
+
+        ViewBag.Categories = await _context.AssetCategories.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
 
         var viewModel = new AssetReportViewModel
         {
@@ -241,7 +243,7 @@ public class ReportsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> ExportAssets(
-        AssetCategory? category,
+        string? category,
         AssetStatus? status,
         Guid? departmentId)
     {

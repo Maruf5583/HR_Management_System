@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Asset Inventory Report";
     ViewData["Subtitle"] = "Hardware inventory, custodian allocations, conditions, and operational status";
-    var selectedCategoryText = Model.Filter.Category.HasValue ? Model.Filter.Category.Value.ToString() : "All Categories";
+    var selectedCategoryText = Model.Filter.Category ?? "All Categories";
     var selectedStatusText = Model.Filter.Status.HasValue ? Model.Filter.Status.Value.ToString() : "All Statuses";
     var selectedDeptName = "All Departments";
     if (Model.Filter.DepartmentId.HasValue && Model.Departments != null)
@@ -36,9 +36,9 @@
             <!-- Searchable Category Dropdown -->
             <div class="col-md-3">
                 <label class="form-label small fw-semibold text-secondary mb-1">Category</label>
-                <input type="hidden" name="category" id="filterCategoryId" value="@(Model.Filter.Category?.ToString() ?? "")" />
+                <input type="hidden" name="category" id="filterCategoryId" value="@(Model.Filter.Category ?? "")" />
                 <div class="dropdown">
-                    <button class="filter-pill-dropdown w-100 justify-content-between @(Model.Filter.Category.HasValue ? "is-filtered" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="repCategoryBtn">
+                    <button class="filter-pill-dropdown w-100 justify-content-between @((Model.Filter.Category != null) ? "is-filtered" : "")" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="repCategoryBtn">
                         <span id="repCategoryBtnText" class="text-truncate">@selectedCategoryText</span>
                         <i class="bi bi-chevron-down chevron-icon ms-1"></i>
                     </button>
@@ -49,14 +49,14 @@
                         </div>
                         <ul class="filter-dropdown-list list-unstyled mb-0">
                             <li>
-                                <a class="dropdown-item @(!Model.Filter.Category.HasValue ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterCategoryId', '', 'All Categories', 'repCategoryBtnText')">
+                                <a class="dropdown-item @(!(Model.Filter.Category != null) ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterCategoryId', '', 'All Categories', 'repCategoryBtnText')">
                                     <span>All Categories</span>
-                                    @if (!Model.Filter.Category.HasValue) { <i class="bi bi-check2 ms-auto"></i> }
+                                    @if (!(Model.Filter.Category != null)) { <i class="bi bi-check2 ms-auto"></i> }
                                 </a>
                             </li>
-                            @foreach (var cat in Enum.GetValues<AssetCategory>())
+                            @foreach (var cat in (IReadOnlyList<string>)ViewBag.Categories)
                             {
-                                var isSel = Model.Filter.Category == cat;
+                                var isSel = string.Equals(Model.Filter.Category, cat, StringComparison.OrdinalIgnoreCase);
                                 <li>
                                     <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterCategoryId', '@cat', '@cat', 'repCategoryBtnText')">
                                         <span>@cat</span>

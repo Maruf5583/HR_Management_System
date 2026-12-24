@@ -1,0 +1,91 @@
+@model IReadOnlyList<AssetCategoryDto>
+@{
+    ViewData["Title"] = "Asset Categories";
+    ViewData["Subtitle"] = "Add and maintain the kinds of equipment your assets belong to";
+}
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-xl-4">
+        <div class="panel">
+            <div class="panel-head"><h2 class="panel-title">Add category</h2></div>
+            <div class="panel-body">
+                <form asp-action="Create" method="post">
+                    <label class="form-label" for="newCategoryName">Category name</label>
+                    <input class="form-control mb-3" id="newCategoryName" name="name" maxlength="30" required placeholder="e.g. Router, Printer, UPS" />
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="newCategorySerial" name="requiresSerialNumber" value="true" checked />
+                        <label class="form-check-label" for="newCategorySerial">Serial number is required for each item</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i> Add category</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Categories</h2>
+                <span class="small text-muted">@Model.Count total</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Name</th>
+                            <th>Serial number</th>
+                            <th class="text-center">Assets</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var category in Model)
+                        {
+                            var formId = "category-" + category.AssetCategoryId.ToString("N");
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="bi @Hrms.Web.Infrastructure.AssetCategoryIcon.For(category.Name) fs-5 text-primary"></i>
+                                        <input class="form-control form-control-sm" name="name" value="@category.Name" maxlength="30" required form="@formId" aria-label="Category name" />
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="requiresSerialNumber" value="true" id="serial-@formId" form="@formId" checked="@category.RequiresSerialNumber" />
+                                        <label class="form-check-label small" for="serial-@formId">Required</label>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <a asp-controller="Assets" asp-action="Index" asp-route-category="@category.Name" class="badge bg-light text-dark border text-decoration-none">@category.AssetCount</a>
+                                </td>
+                                <td class="text-end pe-4 text-nowrap">
+                                    <form asp-action="Edit" asp-route-id="@category.AssetCategoryId" method="post" id="@formId" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-light border"><i class="bi bi-check-lg me-1"></i>Save</button>
+                                    </form>
+                                    <form asp-action="Delete" asp-route-id="@category.AssetCategoryId" method="post" class="d-inline" onsubmit="return confirm('Delete this category?');">
+                                        <button type="submit" class="btn btn-sm btn-light border text-danger" disabled="@(category.AssetCount > 0)" title="@(category.AssetCount > 0 ? "In use by assets" : "Delete")" aria-label="Delete category"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -20,13 +20,16 @@ public class AssetsController : Controller
     private readonly IEmployeeLookup _employeeLookup;
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
+    private readonly IAssetCategoryService _categoryService;
 
     public AssetsController(
         IAssetService assetService,
         IEmployeeLookup employeeLookup,
         ICurrentUser currentUser,
-        IClock clock)
+        IClock clock,
+        IAssetCategoryService categoryService)
     {
+        _categoryService = categoryService;
         _assetService = assetService;
         _employeeLookup = employeeLookup;
         _currentUser = currentUser;
@@ -37,7 +40,7 @@ public class AssetsController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(
         string? search,
-        AssetCategory? category,
+        string? category,
         AssetStatus? status,
         int page = 1)
     {
@@ -47,7 +50,8 @@ public class AssetsController : Controller
         ViewBag.Metrics = metrics;
 
         ViewBag.Search = search;
-        ViewBag.Category = category;
+        ViewBag.Category = string.IsNullOrWhiteSpace(category) ? null : category;
+        await PopulateCategoriesAsync();
         ViewBag.Status = status;
 
         return View(pagedResult);
@@ -55,8 +59,9 @@ public class AssetsController : Controller
 
     [Authorize(Policy = Permissions.Assets.Manage)]
     [HttpGet]
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
+        await PopulateCategoriesAsync();
         return View(new CreateAssetViewModel
         {
             PurchaseDate = DateOnly.FromDateTime(_clock.UtcNow)
@@ -70,6 +75,7 @@ public class AssetsController : Controller
     {
         if (!ModelState.IsValid)
         {
+            await PopulateCategoriesAsync();
             return View(model);
         }
 
@@ -86,6 +92,7 @@ public class AssetsController : Controller
         if (!result.IsSuccess)
         {
             ModelState.AddModelError(string.Empty, result.Error.Message);
+            await PopulateCategoriesAsync();
             return View(model);
         }
 
@@ -133,6 +140,7 @@ public class AssetsController : Controller
             RowVersion = Convert.ToBase64String(asset.RowVersion)
         };
 
+        await PopulateCategoriesAsync();
         return View(model);
     }
 
@@ -148,6 +156,7 @@ public class AssetsController : Controller
 
         if (!ModelState.IsValid)
         {
+            await PopulateCategoriesAsync();
             return View(model);
         }
 
@@ -167,6 +176,7 @@ public class AssetsController : Controller
         if (!result.IsSuccess)
         {
             ModelState.AddModelError(string.Empty, result.Error.Message);
+            await PopulateCategoriesAsync();
             return View(model);
         }
 
@@ -424,6 +434,11 @@ public class AssetsController : Controller
         return RedirectToAction(nameof(Requests));
     }
 
+    private async Task PopulateCategoriesAsync()
+    {
+        ViewBag.Categories = (await _categoryService.GetAllAsync()).Select(c => c.Name).ToList();
+    }
+
     private async Task PopulateEmployeesDropdownAsync()
     {
         var employees = await _employeeLookup.GetActiveEmployeesDropdownAsync();
@@ -447,9 +462,9 @@ public class CreateAssetViewModel
     [Display(Name = "Asset Name")]
     public string Name { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Please select a category")]
     [Display(Name = "Category")]
-    public AssetCategory Category { get; set; } = AssetCategory.Laptop;
+    public string Category { get; set; } = string.Empty;
 
     [StringLength(100)]
     [Display(Name = "Serial Number")]
@@ -478,9 +493,9 @@ public class EditAssetViewModel
     [Display(Name = "Asset Name")]
     public string Name { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Please select a category")]
     [Display(Name = "Category")]
-    public AssetCategory Category { get; set; }
+    public string Category { get; set; } = string.Empty;
 
     [StringLength(100)]
     [Display(Name = "Serial Number")]

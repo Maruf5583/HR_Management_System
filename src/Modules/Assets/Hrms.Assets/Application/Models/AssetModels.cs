@@ -5,7 +5,7 @@ namespace Hrms.Assets.Application.Models;
 public record CreateAssetCommand(
     string AssetTag,
     string Name,
-    AssetCategory Category,
+    string Category,
     string? SerialNumber,
     DateOnly? PurchaseDate,
     AssetCondition Condition,
@@ -14,7 +14,7 @@ public record CreateAssetCommand(
 public record UpdateAssetCommand(
     Guid AssetId,
     string Name,
-    AssetCategory Category,
+    string Category,
     string? SerialNumber,
     DateOnly? PurchaseDate,
     AssetCondition Condition,
@@ -40,7 +40,7 @@ public class AssetListItemDto
     public Guid AssetId { get; set; }
     public string AssetTag { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public AssetCategory Category { get; set; }
+    public string Category { get; set; } = string.Empty;
     public string? SerialNumber { get; set; }
     public AssetCondition Condition { get; set; }
     public AssetStatus Status { get; set; }
@@ -55,7 +55,7 @@ public class AssetDetailsDto
     public Guid AssetId { get; set; }
     public string AssetTag { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public AssetCategory Category { get; set; }
+    public string Category { get; set; } = string.Empty;
     public string? SerialNumber { get; set; }
     public DateOnly? PurchaseDate { get; set; }
     public AssetCondition Condition { get; set; }
@@ -92,7 +92,7 @@ public class MyAssetDto
     public Guid AssetId { get; set; }
     public string AssetTag { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public AssetCategory Category { get; set; }
+    public string Category { get; set; } = string.Empty;
     public string? SerialNumber { get; set; }
     public AssetCondition Condition { get; set; }
     public DateTime AssignedAtUtc { get; set; }
@@ -118,7 +118,7 @@ public class AssetRequestDto
     public Guid AssetId { get; set; }
     public string AssetTag { get; set; } = string.Empty;
     public string AssetName { get; set; } = string.Empty;
-    public AssetCategory Category { get; set; }
+    public string Category { get; set; } = string.Empty;
     public Guid EmployeeId { get; set; }
     public string EmployeeName { get; set; } = string.Empty;
     public string EmployeeCode { get; set; } = string.Empty;
@@ -139,8 +139,23 @@ public class AssetDashboardMetricsDto
     public int InRepairAssets { get; set; }
     public int RetiredAssets { get; set; }
     public int PendingRequestsCount { get; set; }
-    public Dictionary<AssetCategory, int> CategoryCounts { get; set; } = new();
+    public List<AssetCategorySummaryDto> CategorySummaries { get; set; } = new();
     public Dictionary<AssetCondition, int> ConditionCounts { get; set; } = new();
     public List<AssetRequestDto> RecentRequests { get; set; } = new();
     public List<AssetListItemDto> RecentAssignments { get; set; } = new();
+}
+
+public record AssetCategoryDto(Guid AssetCategoryId, string Name, bool RequiresSerialNumber, int AssetCount);
+
+public record AssetSerialDto(Guid AssetId, string AssetTag, string? SerialNumber, AssetStatus Status);
+
+/// <summary>Stock of one category: how many units there are and which serial numbers they are.</summary>
+public record AssetCategorySummaryDto(string Name, IReadOnlyList<AssetSerialDto> Units)
+{
+    public int Total => Units.Count;
+    public int Available => Units.Count(u => u.Status == AssetStatus.Available);
+    public int Assigned => Units.Count(u => u.Status == AssetStatus.Assigned);
+    public int InRepair => Units.Count(u => u.Status == AssetStatus.InRepair);
+    public int Retired => Units.Count(u => u.Status == AssetStatus.Retired);
+    public int SerialCount => Units.Count(u => !string.IsNullOrEmpty(u.SerialNumber));
 }

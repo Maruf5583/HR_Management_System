@@ -6,7 +6,7 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var current = AppNavigation.For(CurrentUser)
         .SelectMany(s => s.Items)
-        .FirstOrDefault(i => i.Pages.Count > 1 && i.Pages.Any(p => p.Matches(area, controller, action)));
+        .FirstOrDefault(i => i.Pages.Count > 1 && i.Pages.Any(p => p.Matches(area, controller, action) && string.Equals(p.Action, action, StringComparison.OrdinalIgnoreCase)));
 }
 @if (current != null)
 {
