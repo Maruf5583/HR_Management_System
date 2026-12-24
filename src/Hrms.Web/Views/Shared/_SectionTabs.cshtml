@@ -1,0 +1,27 @@
+@using Hrms.Web.Infrastructure
+@inject PendingApprovals Pending
+@{
+    var area = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var current = AppNavigation.For(CurrentUser)
+        .SelectMany(s => s.Items)
+        .FirstOrDefault(i => i.Pages.Count > 1 && i.Pages.Any(p => p.Matches(area, controller, action)));
+}
+@if (current != null)
+{
+    <nav class="section-tabs" aria-label="@current.Label">
+        @foreach (var tabPage in current.Pages)
+        {
+            var count = await Pending.CountAsync(tabPage.Badge);
+            <a class="section-tab @(tabPage.Matches(area, controller, action) ? "active" : "")"
+               asp-area="@tabPage.Area" asp-controller="@tabPage.Controller" asp-action="@tabPage.Action">
+                @tabPage.Label
+                @if (count > 0)
+                {
+                    <span class="section-tab-count">@count</span>
+                }
+            </a>
+        }
+    </nav>
+}

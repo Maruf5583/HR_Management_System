@@ -138,7 +138,8 @@ builder.Services.AddReportsModule();
 builder.Services.AddScoped<IdentitySeeder>();
 
 // MVC Controllers with Views
-builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<PendingApprovals>();
+builder.Services.AddControllersWithViews(options => options.Filters.Add<NotificationFilter>());
 
 var app = builder.Build();
 

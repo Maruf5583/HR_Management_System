@@ -8,6 +8,7 @@ using Hrms.Reports.Application.Models;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Constants;
 using Hrms.Web.Areas.Reports.Models;
+using Hrms.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -39,7 +40,7 @@ public class ReportsController : Controller
     [HttpGet]
     public IActionResult Index()
     {
-        return View();
+        return RedirectToAction(nameof(Attendance));
     }
 
     [HttpGet]
@@ -74,6 +75,7 @@ public class ReportsController : Controller
             Employees = new SelectList(employees, "EmployeeId", "FullName", employeeId)
         };
 
+        ViewData["Charts"] = ReportCharts.Attendance(summary);
         return View(viewModel);
     }
 
@@ -138,6 +140,7 @@ public class ReportsController : Controller
             LeaveTypes = new SelectList(leaveTypes, "LeaveTypeId", "Name", leaveTypeId)
         };
 
+        ViewData["Charts"] = tab == "records" ? ReportCharts.LeaveRecords(records) : ReportCharts.LeaveBalances(balances);
         return View(viewModel);
     }
 
@@ -192,6 +195,7 @@ public class ReportsController : Controller
             Designations = new SelectList(designations, "DesignationId", "Title", designationId)
         };
 
+        ViewData["Charts"] = ReportCharts.Employees(list);
         return View(viewModel);
     }
 
@@ -231,6 +235,7 @@ public class ReportsController : Controller
             Departments = new SelectList(departments, "DepartmentId", "Name", departmentId)
         };
 
+        ViewData["Charts"] = ReportCharts.Assets(list);
         return View(viewModel);
     }
 

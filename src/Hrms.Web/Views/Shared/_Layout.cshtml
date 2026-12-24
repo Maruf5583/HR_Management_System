@@ -1,7 +1,5 @@
 @inject Hrms.Settings.Contracts.ISettingsReader SettingsReader
-@inject Hrms.Leave.Application.Queries.Approvals.IGetApprovalsHandler ApprovalsHandler
 @inject Hrms.Employees.Contracts.IEmployeeLookup EmployeeLookup
-@inject Hrms.Employees.Application.Services.IBankDetailService BankDetailService
 @{
     string companyName = "HRMS";
     string? companyLogo = null;
@@ -59,44 +57,20 @@
             : "/" + (userPhotoKey.StartsWith("uploads/") ? userPhotoKey : "uploads/" + userPhotoKey);
     }
 
-    int pendingBankApprovalsCount = 0;
-    if (CurrentUser.IsAuthenticated && CurrentUser.HasPermission(Permissions.Employees.Manage))
-    {
-        try
-        {
-            pendingBankApprovalsCount = await BankDetailService.GetPendingCountAsync();
-        }
-        catch
-        {
-            // Fallback
-        }
-    }
-
-    int pendingApprovalsCount = 0;
-    if (CurrentUser.IsAuthenticated && CurrentUser.HasPermission(Permissions.Leave.Approve))
-    {
-        try
-        {
-            pendingApprovalsCount = await ApprovalsHandler.GetPendingCountAsync();
-        }
-        catch
-        {
-            // Fallback
-        }
-    }
-
     var currentArea = ViewContext.RouteData.Values["area"]?.ToString();
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
     var userInitial = !string.IsNullOrEmpty(CurrentUser.Email) ? CurrentUser.Email.Substring(0, 1).ToUpper() : "U";
     var userRoleTitle = CurrentUser.IsInRole("Admin") ? "System Admin" : (CurrentUser.IsInRole("HR") ? "HR Manager" : "Staff Employee");
-    var isPeopleActive = (currentArea == "Employees" && currentAction != "MyProfile") || (currentArea == "Assets" && currentAction != "My");
-    var isTimeActive = currentArea == "Calendar";
-    var isAttendanceActive = currentArea == "Attendance" && currentController != "MyAttendance";
-    var isLeaveActive = currentArea == "Leave" && currentController != "MyLeave";
-    var isReportsActive = currentArea == "Reports";
-    var isAdminActive = currentArea == "Audit" || currentArea == "Settings" || currentController == "Users" || currentController == "Roles";
-    var isMeActive = (currentArea == "Employees" && currentAction == "MyProfile") || (currentArea == "Assets" && currentAction == "My") || (currentArea == "Attendance" && currentController == "MyAttendance") || (currentArea == "Leave" && currentController == "MyLeave");
+    var selfService = Hrms.Web.Infrastructure.AppNavigation.HasSelfService(CurrentUser);
+
+    // Pages reached through section tabs share the section's heading
+    var sectionTitle = Hrms.Web.Infrastructure.AppNavigation.For(CurrentUser)
+        .SelectMany(g => g.Items)
+        .FirstOrDefault(i => i.Pages.Count > 1 && i.Pages.Any(p =>
+            p.Matches(currentArea ?? "", ViewContext.RouteData.Values["controller"]?.ToString() ?? "", currentAction ?? "")
+            && string.Equals(p.Action, currentAction, StringComparison.OrdinalIgnoreCase)))
+        ?.Label;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -147,7 +121,7 @@
 
             <!-- Signed-in user -->
             <div class="sidebar-user-wrap">
-                <a class="sidebar-user-card" asp-area="Employees" asp-controller="Employees" asp-action="MyProfile" title="@CurrentUser.Email">
+                <a class="sidebar-user-card" asp-area="@(selfService ? "Employees" : "")" asp-controller="@(selfService ? "Employees" : "Account")" asp-action="@(selfService ? "MyProfile" : "ChangePassword")" title="@CurrentUser.Email">
                     @if (!string.IsNullOrWhiteSpace(photoUrl))
                     {
                         <img src="@photoUrl" alt="@CurrentUser.Email" class="sidebar-user-photo" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');" />
@@ -165,433 +139,7 @@
                 </a>
             </div>
 
-            <!-- Sidebar Navigation Links -->
-            <div class="sidebar-body">
-                <!-- General Section -->
-                <ul class="sidebar-nav">
-                    <li class="sidebar-nav-item">
-                        <a class="sidebar-nav-link @(string.IsNullOrEmpty(currentArea) && currentController == "Home" ? "active" : "")"
-                           asp-area="" asp-controller="Home" asp-action="Index"
-                           title="Dashboard">
-                            <i class="bi bi-grid-1x2"></i>
-                            <span>Dashboard</span>
-                        </a>
-                    </li>
-                </ul>
-
-                <!-- ME (Personal Profile & Self Service) -->
-                @if (CurrentUser.HasPermission(Permissions.Employees.ViewOwn))
-                {
-                    <div class="sidebar-section-label">MY WORKSPACE</div>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-nav-item">
-                            <a class="sidebar-nav-link sidebar-parent-link @(isMeActive ? "active-parent" : "")"
-                               data-bs-toggle="collapse"
-                               href="javascript:void(0)"
-                               data-bs-target="#myHubSubmenu"
-                               role="button"
-                               aria-expanded="@(isMeActive ? "true" : "false")"
-                               aria-controls="myHubSubmenu"
-                               title="My Profile &amp; Hub">
-                                <i class="bi bi-person-badge"></i>
-                                <span class="sidebar-nav-text">My Profile &amp; Hub</span>
-                            </a>
-                            <div class="collapse @(isMeActive ? "show" : "")" id="myHubSubmenu">
-                                <ul class="sidebar-subnav">
-                                    <li>
-                                        <a class="sidebar-sublink @(currentArea == "Employees" && currentController == "Employees" && currentAction == "MyProfile" ? "active" : "")"
-                                           asp-area="Employees" asp-controller="Employees" asp-action="MyProfile">
-                                            <i class="bi bi-person"></i>
-                                            <span>My Profile</span>
-                                        </a>
-                                    </li>
-                                    @if (CurrentUser.HasPermission(Permissions.Assets.ViewOwn))
-                                    {
-                                        <li>
-                                            <a class="sidebar-sublink @(currentArea == "Assets" && currentController == "Assets" && currentAction == "My" ? "active" : "")"
-                                               asp-area="Assets" asp-controller="Assets" asp-action="My">
-                                                <i class="bi bi-laptop"></i>
-                                                <span>My Assets</span>
-                                            </a>
-                                        </li>
-                                    }
-                                    @if (CurrentUser.HasPermission(Permissions.Attendance.ViewOwn))
-                                    {
-                                        <li>
-                                            <a class="sidebar-sublink @(currentArea == "Attendance" && currentController == "MyAttendance" ? "active" : "")"
-                                               asp-area="Attendance" asp-controller="MyAttendance" asp-action="Index">
-                                                <i class="bi bi-clock"></i>
-                                                <span>My Attendance</span>
-                                            </a>
-                                        </li>
-                                    }
-                                    @if (CurrentUser.HasPermission(Permissions.Leave.ViewOwn))
-                                    {
-                                        <li>
-                                            <a class="sidebar-sublink @(currentArea == "Leave" && currentController == "MyLeave" ? "active" : "")"
-                                               asp-area="Leave" asp-controller="MyLeave" asp-action="Index">
-                                                <i class="bi bi-calendar2-check"></i>
-                                                <span>My Leave</span>
-                                            </a>
-                                        </li>
-                                    }
-                                </ul>
-                            </div>
-                        </li>
-                    </ul>
-                }
-
-                @if (!CurrentUser.IsInRole("Employee") || CurrentUser.HasPermission(Permissions.Employees.View) || CurrentUser.HasPermission(Permissions.Employees.Manage) || CurrentUser.HasPermission(Permissions.Assets.Manage))
-                {
-                    <div class="sidebar-section-label">ORGANIZATION &amp; OPS</div>
-                    <ul class="sidebar-nav">
-                        <!-- PEOPLE & ORGANIZATION (Collapsible) -->
-                        @if (CurrentUser.HasPermission(Permissions.Employees.View) || CurrentUser.HasPermission(Permissions.Employees.Manage) || CurrentUser.HasPermission(Permissions.Assets.Manage))
-                        {
-                            <li class="sidebar-nav-item">
-                                <a class="sidebar-nav-link sidebar-parent-link @(isPeopleActive ? "active-parent" : "")"
-                                   data-bs-toggle="collapse"
-                                   href="javascript:void(0)"
-                                   data-bs-target="#peopleSubmenu"
-                                   role="button"
-                                   aria-expanded="@(isPeopleActive ? "true" : "false")"
-                                   aria-controls="peopleSubmenu"
-                                   title="People &amp; Org">
-                                    <i class="bi bi-people"></i>
-                                    <span class="sidebar-nav-text">People &amp; Org</span>
-                                </a>
-                                <div class="collapse @(isPeopleActive ? "show" : "")" id="peopleSubmenu">
-                                    <ul class="sidebar-subnav">
-                                        @if (CurrentUser.HasPermission(Permissions.Employees.View))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Employees" && currentController == "Employees" && currentAction == "Index" ? "active" : "")"
-                                                   asp-area="Employees" asp-controller="Employees" asp-action="Index">
-                                                    <i class="bi bi-people"></i>
-                                                    <span>Employees</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Employees.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Employees" && currentController == "Departments" ? "active" : "")"
-                                                   asp-area="Employees" asp-controller="Departments" asp-action="Index">
-                                                    <i class="bi bi-building"></i>
-                                                    <span>Departments</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Employees" && currentController == "Designations" ? "active" : "")"
-                                                   asp-area="Employees" asp-controller="Designations" asp-action="Index">
-                                                    <i class="bi bi-person-badge"></i>
-                                                    <span>Designations</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Employees" && currentController == "Grades" ? "active" : "")"
-                                                   asp-area="Employees" asp-controller="Grades" asp-action="Index">
-                                                    <i class="bi bi-sort-numeric-up"></i>
-                                                    <span>Grades &amp; Scales</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Employees" && currentController == "BankApprovals" ? "active" : "")"
-                                                   asp-area="Employees" asp-controller="BankApprovals" asp-action="Index">
-                                                    <i class="bi bi-bank"></i>
-                                                    <span>Bank Approvals</span>
-                                                    @if (pendingBankApprovalsCount > 0)
-                                                    {
-                                                        <span class="badge bg-danger rounded-pill ms-auto px-2">@pendingBankApprovalsCount</span>
-                                                    }
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Assets.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Assets" && currentController == "Assets" && currentAction == "Index" ? "active" : "")"
-                                                   asp-area="Assets" asp-controller="Assets" asp-action="Index">
-                                                    <i class="bi bi-box-seam"></i>
-                                                    <span>Asset Inventory</span>
-                                                </a>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </li>
-                        }
-
-                        <!-- TIME & SCHEDULE (Collapsible) -->
-                        @if (CurrentUser.HasPermission(Permissions.Shifts.Manage) || CurrentUser.HasPermission(Permissions.Holidays.Manage) || (!CurrentUser.IsInRole("Employee") && CurrentUser.HasPermission(Permissions.Holidays.View)))
-                        {
-                            <li class="sidebar-nav-item">
-                                <a class="sidebar-nav-link sidebar-parent-link @(isTimeActive ? "active-parent" : "")"
-                                   data-bs-toggle="collapse"
-                                   href="javascript:void(0)"
-                                   data-bs-target="#timeSubmenu"
-                                   role="button"
-                                   aria-expanded="@(isTimeActive ? "true" : "false")"
-                                   aria-controls="timeSubmenu"
-                                   title="Time &amp; Schedule">
-                                    <i class="bi bi-calendar3-range"></i>
-                                    <span class="sidebar-nav-text">Time &amp; Schedule</span>
-                                </a>
-                                <div class="collapse @(isTimeActive ? "show" : "")" id="timeSubmenu">
-                                    <ul class="sidebar-subnav">
-                                        @if (CurrentUser.HasPermission(Permissions.Shifts.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Calendar" && currentController == "Shifts" ? "active" : "")"
-                                                   asp-area="Calendar" asp-controller="Shifts" asp-action="Index">
-                                                    <i class="bi bi-clock-history"></i>
-                                                    <span>Work Shifts</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Calendar" && currentController == "ShiftAssignments" ? "active" : "")"
-                                                   asp-area="Calendar" asp-controller="ShiftAssignments" asp-action="Index">
-                                                    <i class="bi bi-person-lines-fill"></i>
-                                                    <span>Shift Assignments</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Holidays.View))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Calendar" && currentController == "Holidays" ? "active" : "")"
-                                                   asp-area="Calendar" asp-controller="Holidays" asp-action="Index">
-                                                    <i class="bi bi-calendar-event"></i>
-                                                    <span>Holidays</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Holidays.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Calendar" && currentController == "WorkingDays" ? "active" : "")"
-                                                   asp-area="Calendar" asp-controller="WorkingDays" asp-action="Index">
-                                                    <i class="bi bi-calendar2-week"></i>
-                                                    <span>Working Days</span>
-                                                </a>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </li>
-                        }
-
-                        <!-- ATTENDANCE (Collapsible) -->
-                        @if (CurrentUser.HasPermission(Permissions.Attendance.ViewAll) || CurrentUser.HasPermission(Permissions.Attendance.Manage))
-                        {
-                            <li class="sidebar-nav-item">
-                                <a class="sidebar-nav-link sidebar-parent-link @(isAttendanceActive ? "active-parent" : "")"
-                                   data-bs-toggle="collapse"
-                                   href="javascript:void(0)"
-                                   data-bs-target="#attendanceSubmenu"
-                                   role="button"
-                                   aria-expanded="@(isAttendanceActive ? "true" : "false")"
-                                   aria-controls="attendanceSubmenu"
-                                   title="Attendance">
-                                    <i class="bi bi-clock-history"></i>
-                                    <span class="sidebar-nav-text">Attendance</span>
-                                </a>
-                                <div class="collapse @(isAttendanceActive ? "show" : "")" id="attendanceSubmenu">
-                                    <ul class="sidebar-subnav">
-                                        @if (CurrentUser.HasPermission(Permissions.Attendance.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Attendance" && currentController == "DailySheet" ? "active" : "")"
-                                                   asp-area="Attendance" asp-controller="DailySheet" asp-action="Index">
-                                                    <i class="bi bi-calendar-check"></i>
-                                                    <span>Daily Sheet</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Attendance" && currentController == "Approvals" ? "active" : "")"
-                                                   asp-area="Attendance" asp-controller="Approvals" asp-action="Index">
-                                                    <i class="bi bi-check2-circle"></i>
-                                                    <span>Approvals</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Attendance.ViewAll))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Attendance" && currentController == "Monthly" ? "active" : "")"
-                                                   asp-area="Attendance" asp-controller="Monthly" asp-action="Index">
-                                                    <i class="bi bi-grid-3x3"></i>
-                                                    <span>Monthly Sheet</span>
-                                                </a>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </li>
-                        }
-
-                        <!-- LEAVE MANAGEMENT (Collapsible) -->
-                        @if (CurrentUser.HasPermission(Permissions.Leave.Approve) || CurrentUser.HasPermission(Permissions.Leave.ViewAll) || CurrentUser.HasPermission(Permissions.Leave.Manage))
-                        {
-                            <li class="sidebar-nav-item">
-                                <a class="sidebar-nav-link sidebar-parent-link @(isLeaveActive ? "active-parent" : "")"
-                                   data-bs-toggle="collapse"
-                                   href="javascript:void(0)"
-                                   data-bs-target="#leaveSubmenu"
-                                   role="button"
-                                   aria-expanded="@(isLeaveActive ? "true" : "false")"
-                                   aria-controls="leaveSubmenu"
-                                   title="Leave">
-                                    <i class="bi bi-calendar2-check"></i>
-                                    <span class="sidebar-nav-text">Leave</span>
-                                    @if (pendingApprovalsCount > 0)
-                                    {
-                                        <span class="badge bg-danger rounded-pill px-2 ms-auto" style="font-size: 0.68rem;">@pendingApprovalsCount</span>
-                                    }
-                                </a>
-                                <div class="collapse @(isLeaveActive ? "show" : "")" id="leaveSubmenu">
-                                    <ul class="sidebar-subnav">
-                                        @if (CurrentUser.HasPermission(Permissions.Leave.Approve))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Leave" && currentController == "Approvals" ? "active" : "")"
-                                                   asp-area="Leave" asp-controller="Approvals" asp-action="Index">
-                                                    <i class="bi bi-clipboard-check"></i>
-                                                    <span>Approvals</span>
-                                                    @if (pendingApprovalsCount > 0)
-                                                    {
-                                                        <span class="badge bg-danger rounded-pill ms-auto px-2">@pendingApprovalsCount</span>
-                                                    }
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Leave.ViewAll))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Leave" && currentController == "LeaveRecords" ? "active" : "")"
-                                                   asp-area="Leave" asp-controller="LeaveRecords" asp-action="Index">
-                                                    <i class="bi bi-calendar2-range"></i>
-                                                    <span>Leave Records</span>
-                                                </a>
-                                            </li>
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Leave" && currentController == "LeaveBalances" ? "active" : "")"
-                                                   asp-area="Leave" asp-controller="LeaveBalances" asp-action="Index">
-                                                    <i class="bi bi-wallet2"></i>
-                                                    <span>Leave Balances</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Leave.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Leave" && currentController == "LeaveTypes" ? "active" : "")"
-                                                   asp-area="Leave" asp-controller="LeaveTypes" asp-action="Index">
-                                                    <i class="bi bi-tags"></i>
-                                                    <span>Leave Types</span>
-                                                </a>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </li>
-                        }
-
-                        <!-- REPORTS & ANALYTICS (Collapsible) -->
-                        @if (CurrentUser.HasPermission(Permissions.Reports.View))
-                        {
-                            <li class="sidebar-nav-item">
-                                <a class="sidebar-nav-link sidebar-parent-link @(isReportsActive ? "active-parent" : "")"
-                                   data-bs-toggle="collapse"
-                                   href="javascript:void(0)"
-                                   data-bs-target="#reportsSubmenu"
-                                   role="button"
-                                   aria-expanded="@(isReportsActive ? "true" : "false")"
-                                   aria-controls="reportsSubmenu"
-                                   title="Reports">
-                                    <i class="bi bi-bar-chart"></i>
-                                    <span class="sidebar-nav-text">Reports</span>
-                                </a>
-                                <div class="collapse @(isReportsActive ? "show" : "")" id="reportsSubmenu">
-                                    <ul class="sidebar-subnav">
-                                        <li>
-                                            <a class="sidebar-sublink @(currentArea == "Reports" && currentController == "Reports" ? "active" : "")"
-                                               asp-area="Reports" asp-controller="Reports" asp-action="Index">
-                                                <i class="bi bi-file-earmark-bar-graph"></i>
-                                                <span>Reports Center</span>
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </li>
-                        }
-
-                        <!-- ADMINISTRATION & SYSTEM (Collapsible) -->
-                        @if (CurrentUser.HasPermission(Permissions.Users.Manage) || CurrentUser.HasPermission(Permissions.Roles.Manage) || CurrentUser.HasPermission(Permissions.Audit.View) || CurrentUser.HasPermission(Permissions.Settings.Manage))
-                        {
-                            <li class="sidebar-nav-item">
-                                <a class="sidebar-nav-link sidebar-parent-link @(isAdminActive ? "active-parent" : "")"
-                                   data-bs-toggle="collapse"
-                                   href="javascript:void(0)"
-                                   data-bs-target="#adminSubmenu"
-                                   role="button"
-                                   aria-expanded="@(isAdminActive ? "true" : "false")"
-                                   aria-controls="adminSubmenu"
-                                   title="Administration">
-                                    <i class="bi bi-gear"></i>
-                                    <span class="sidebar-nav-text">Administration</span>
-                                </a>
-                                <div class="collapse @(isAdminActive ? "show" : "")" id="adminSubmenu">
-                                    <ul class="sidebar-subnav">
-                                        @if (CurrentUser.HasPermission(Permissions.Users.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(string.IsNullOrEmpty(currentArea) && currentController == "Users" ? "active" : "")"
-                                                   asp-area="" asp-controller="Users" asp-action="Index">
-                                                    <i class="bi bi-person-gear"></i>
-                                                    <span>Users</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Roles.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(string.IsNullOrEmpty(currentArea) && currentController == "Roles" ? "active" : "")"
-                                                   asp-area="" asp-controller="Roles" asp-action="Index">
-                                                    <i class="bi bi-shield-check"></i>
-                                                    <span>Roles &amp; Permissions</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Audit.View))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Audit" && currentController == "Audit" ? "active" : "")"
-                                                   asp-area="Audit" asp-controller="Audit" asp-action="Index">
-                                                    <i class="bi bi-journal-text"></i>
-                                                    <span>Audit Logs</span>
-                                                </a>
-                                            </li>
-                                        }
-                                        @if (CurrentUser.HasPermission(Permissions.Settings.Manage))
-                                        {
-                                            <li>
-                                                <a class="sidebar-sublink @(currentArea == "Settings" && currentController == "Settings" ? "active" : "")"
-                                                   asp-area="Settings" asp-controller="Settings" asp-action="Index">
-                                                    <i class="bi bi-gear"></i>
-                                                    <span>Settings</span>
-                                                </a>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </li>
-                        }
-                    </ul>
-                }
-            </div>
-
-            <!-- Sidebar User Profile Footer (Static display, no dropdown) -->
+            <partial name="_Sidebar" />
         </aside>
 
         <!-- Main Layout Area (Right side of Sidebar) -->
@@ -606,10 +154,11 @@
 
                 <div class="topbar-right">
                     <!-- Search Input Pill with Shortcut Badge -->
-                    <div class="topbar-search-box d-none d-sm-block">
+                    <div class="topbar-search-box d-none d-sm-block" id="globalSearch" data-url="@Url.Action("Query", "Search", new { area = "" })">
                         <i class="bi bi-search search-icon"></i>
-                        <input type="text" class="topbar-search-input" id="globalSearchInput" placeholder="Search..." />
-                        <span class="topbar-search-shortcut">⌘K</span>
+                        <input type="text" class="topbar-search-input" id="globalSearchInput" placeholder="Search..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="globalSearchResults" />
+                        <span class="topbar-search-shortcut">Ctrl K</span>
+                        <div class="search-results d-none" id="globalSearchResults" role="listbox"></div>
                     </div>
 
                     <!-- Notification Bell Dropdown -->
@@ -675,7 +224,7 @@
                                     <strong class="d-block text-truncate text-dark" style="max-width: 150px; font-size: 0.82rem;">@CurrentUser.Email</strong>
                                 </div>
                             </li>
-                            @if (CurrentUser.HasPermission(Permissions.Employees.ViewOwn))
+                            @if (selfService && CurrentUser.HasPermission(Permissions.Employees.ViewOwn))
                             {
                                 <li>
                                     <a class="dropdown-item py-2 d-flex align-items-center gap-2" asp-area="Employees" asp-controller="Employees" asp-action="MyProfile">
@@ -730,7 +279,7 @@
                 @if (currentController != "Account")
                 {
                     <div class="page-head">
-                        <h1 class="page-head-title">@(ViewData["Title"] ?? "Dashboard")</h1>
+                        <h1 class="page-head-title">@(sectionTitle ?? ViewData["Title"] ?? "Dashboard")</h1>
                         <div class="page-head-crumb">
                             <a asp-area="" asp-controller="Home" asp-action="Index">@companyName</a>
                             <i class="bi bi-arrow-right-short"></i>
@@ -738,6 +287,8 @@
                         </div>
                     </div>
                 }
+
+                <partial name="_SectionTabs" />
 
                 @RenderBody()
             </main>
@@ -813,80 +364,6 @@
                     }
                 }
             };
-
-            // Keyboard shortcut Ctrl+K / Cmd+K to focus search input
-            window.addEventListener('keydown', function (e) {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-                    if (searchInput) {
-                        e.preventDefault();
-                        searchInput.focus();
-                    }
-                }
-            });
-
-            // Notifications Polling & UI
-            async function loadNotifications() {
-                try {
-                    const res = await fetch('/Notifications/GetSummary');
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    const badge = document.getElementById('notificationBadge');
-                    const list = document.getElementById('notificationList');
-
-                    if (badge) {
-                        if (data.unreadCount > 0) {
-                            badge.textContent = data.unreadCount > 99 ? '99+' : data.unreadCount;
-                            badge.classList.remove('d-none');
-                        } else {
-                            badge.classList.add('d-none');
-                        }
-                    }
-
-                    if (list && data.items) {
-                        if (data.items.length === 0) {
-                            list.innerHTML = `<div class="text-center py-4 text-muted small"><i class="bi bi-bell-slash fs-4 d-block mb-1 text-muted"></i>No notifications</div>`;
-                        } else {
-                            let html = '';
-                            data.items.forEach(item => {
-                                const bg = item.isRead ? 'bg-white' : 'bg-primary-subtle bg-opacity-25';
-                                const link = item.linkUrl || '#';
-                                html += `
-                                    <a href="${link}" class="d-block text-decoration-none p-3 border-bottom notification-item ${bg}">
-                                        <div class="d-flex justify-content-between align-items-start mb-1">
-                                            <strong class="text-dark small" style="font-size: 0.82rem;">${item.title}</strong>
-                                            <span class="text-muted" style="font-size: 0.7rem;">${item.timeAgo}</span>
-                                        </div>
-                                        <p class="text-muted small mb-0" style="font-size: 0.78rem; line-height: 1.3;">${item.message}</p>
-                                    </a>
-                                `;
-                            });
-                            list.innerHTML = html;
-                        }
-                    }
-                } catch (e) {
-                    console.error('Failed to load notifications', e);
-                }
-            }
-
-            loadNotifications();
-            setInterval(loadNotifications, 30000);
-
-            const markAllBtn = document.getElementById('markAllReadBtn');
-            if (markAllBtn) {
-                markAllBtn.addEventListener('click', async function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-                    await fetch('/Notifications/MarkAllAsRead', {
-                        method: 'POST',
-                        headers: {
-                            'RequestVerificationToken': token,
-                            'Content-Type': 'application/x-www-form-urlencoded'
-                        }
-                    });
-                    loadNotifications();
-                });
-            }
 
             // Universal Searchable Dropdowns Engine
             // 1. Prevent dropdown close when clicking inside the search box
@@ -1028,6 +505,14 @@
             });
         });
     </script>
+
+    @if (CurrentUser.IsAuthenticated)
+    {
+        <script src="~/js/hrms-search.js" asp-append-version="true"></script>
+        <script src="~/js/hrms-notifications.js" asp-append-version="true"></script>
+    }
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts@@3.54.1/dist/apexcharts.min.js"></script>
+    <script src="~/js/hrms-charts.js" asp-append-version="true"></script>
 
     <!-- Global Confirmation Modal -->
     <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-hidden="true" style="white-space: normal;">

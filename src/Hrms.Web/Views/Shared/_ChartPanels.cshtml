@@ -1,0 +1,27 @@
+@model IEnumerable<Hrms.Web.Infrastructure.ChartSpec>
+<div class="row g-3 mb-3">
+    @foreach (var chart in Model)
+    {
+        <div class="@chart.Width">
+            <div class="panel">
+                <div class="panel-head">
+                    <h2 class="panel-title">@chart.Title</h2>
+                    @if (chart.Note != null)
+                    {
+                        <span class="small text-muted">@chart.Note</span>
+                    }
+                </div>
+                <div class="panel-body">
+                    @if (chart.HasData)
+                    {
+                        <div class="hr-chart" data-chart="@chart.ToJson()"></div>
+                    }
+                    else
+                    {
+                        <div class="chart-empty">No data to show for this selection.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>

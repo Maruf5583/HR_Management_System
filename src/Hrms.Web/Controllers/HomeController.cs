@@ -1,6 +1,7 @@
 using Hrms.Reports.Application.Abstractions;
 using Hrms.Reports.Application.Models;
 using Hrms.Shared.Abstractions;
+using Hrms.Web.Infrastructure;
 using Hrms.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,7 +33,7 @@ public class HomeController : Controller
         var vm = new HomeDashboardViewModel();
 
         var isManagementRole = User.IsInRole("Admin") || User.IsInRole("HR");
-        var hasEmployeeProfile = _currentUser.EmployeeId.HasValue;
+        var hasEmployeeProfile = _currentUser.EmployeeId.HasValue && AppNavigation.HasSelfService(_currentUser);
 
         if (isManagementRole)
         {

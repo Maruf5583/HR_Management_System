@@ -161,6 +161,62 @@ namespace Hrms.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hrms.Assets.Domain.Entities.AssetRequest", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<string>("AdminNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IssueType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("RequestId")
+                        .HasName("PK_AssetRequests");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("IX_AssetRequests_AssetId");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("IX_AssetRequests_EmployeeId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_AssetRequests_Status");
+
+                    b.ToTable("AssetRequests", (string)null);
+                });
+
             modelBuilder.Entity("Hrms.Attendance.Domain.Entities.AttendanceBreak", b =>
                 {
                     b.Property<Guid>("AttendanceBreakId")
@@ -1577,6 +1633,18 @@ namespace Hrms.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_AssetAssignments_Employees");
+
+                    b.Navigation("Asset");
+                });
+
+            modelBuilder.Entity("Hrms.Assets.Domain.Entities.AssetRequest", b =>
+                {
+                    b.HasOne("Hrms.Assets.Domain.Entities.Asset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_AssetRequests_Assets");
 
                     b.Navigation("Asset");
                 });

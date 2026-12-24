@@ -1,0 +1,42 @@
+@using Hrms.Web.Infrastructure
+@inject PendingApprovals Pending
+@{
+    var area = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+}
+<nav class="sidebar-body" aria-label="Main navigation">
+    @foreach (var group in AppNavigation.For(CurrentUser))
+    {
+        if (group.Title.Length > 0)
+        {
+            <div class="sidebar-section-label">@group.Title</div>
+        }
+        <ul class="sidebar-nav">
+            @foreach (var item in group.Items)
+            {
+                var target = item.Pages[0];
+                var total = 0;
+                foreach (var navPage in item.Pages)
+                {
+                    var count = await Pending.CountAsync(navPage.Badge);
+                    // Open the first queue that actually has something waiting
+                    if (count > 0 && total == 0) { target = navPage; }
+                    total += count;
+                }
+                var active = item.Pages.Any(p => p.Matches(area, controller, action));
+                <li class="sidebar-nav-item">
+                    <a class="sidebar-nav-link @(active ? "active" : "")" title="@item.Label" aria-current="@(active ? "navPage" : null)"
+                       asp-area="@target.Area" asp-controller="@target.Controller" asp-action="@target.Action">
+                        <i class="bi @item.Icon"></i>
+                        <span class="sidebar-nav-text">@item.Label</span>
+                        @if (total > 0)
+                        {
+                            <span class="sidebar-count">@total</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</nav>

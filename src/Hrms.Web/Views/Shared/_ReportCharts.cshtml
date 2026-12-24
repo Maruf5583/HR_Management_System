@@ -1,0 +1,4 @@
+@if (ViewData["Charts"] is IEnumerable<Hrms.Web.Infrastructure.ChartSpec> reportCharts)
+{
+    <partial name="_ChartPanels" model="reportCharts" />
+}

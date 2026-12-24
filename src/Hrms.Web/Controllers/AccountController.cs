@@ -154,7 +154,9 @@ public class AccountController : Controller
         await _signInManager.RefreshSignInAsync(user);
 
         TempData["SuccessMessage"] = "Your password has been changed successfully.";
-        return RedirectToAction("MyProfile", "Employees", new { area = "Employees" });
+        return User.IsInRole("Admin")
+            ? RedirectToAction("Index", "Home", new { area = "" })
+            : RedirectToAction("MyProfile", "Employees", new { area = "Employees" });
     }
 
     [HttpGet]

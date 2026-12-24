@@ -1,9 +1,8 @@
 @model Hrms.Web.Models.HomeDashboardViewModel
+@using Hrms.Web.Infrastructure
 @{
     ViewData["Title"] = "Dashboard";
     var userInitial = !string.IsNullOrEmpty(CurrentUser.Email) ? CurrentUser.Email.Substring(0, 1).ToUpper() : "U";
-    var grantedCount = Permissions.All.Count(p => CurrentUser.HasPermission(p));
-    var userRoleTitle = CurrentUser.IsInRole("Admin") ? "System Administrator" : (CurrentUser.IsInRole("HR") ? "HR Manager" : "Employee");
     var m = Model.ManagementDashboard;
 }
 
@@ -34,6 +33,23 @@
         ("Off / Holiday", "Weekend", m.TodayWeekendOrHoliday, "#00c31d")
     };
 
+    var dashboardCharts = new ChartSpec[]
+    {
+        new("Monthly Attendance", "stacked", m.MonthlyAttendance.Select(p => p.Label).ToArray(), new[]
+        {
+            new ChartSeries("Present", m.MonthlyAttendance.Select(p => (decimal)p.First).ToArray(), "#25a194"),
+            new ChartSeries("Late", m.MonthlyAttendance.Select(p => (decimal)p.Second).ToArray(), "#ff7a2c")
+        }) { Width = "col-xl-8", Note = "Last 12 months" },
+        Hrms.Web.Infrastructure.ReportCharts.Donut("Employees by Department", "Employees",
+            m.DepartmentHeadcount.Select(p => p.Label).ToArray(),
+            m.DepartmentHeadcount.Select(p => (decimal)p.First).ToArray(), null) with { Width = "col-xl-4" },
+        new("Present vs Absent", "area", m.DailyTrend.Select(p => p.Label).ToArray(), new[]
+        {
+            new ChartSeries("Present", m.DailyTrend.Select(p => (decimal)p.First).ToArray(), "#25a194"),
+            new ChartSeries("Absent", m.DailyTrend.Select(p => (decimal)p.Second).ToArray(), "#ff7a2c")
+        }) { Width = "col-12", Note = "Last 14 days" }
+    };
+
     <!-- KPI cards and today's attendance -->
     <div class="row g-3 mb-3">
         <div class="col-xl-9">
@@ -59,25 +75,18 @@
                         <div class="stat-card-foot">@(m.PendingLeaveApprovals > 0 ? "Action required" : "Up to date")</div>
                     </a>
                 </div>
-                <div class="col-sm-6 col-lg-4">
+                <div class="col-sm-6">
                     <a class="stat-card stat-teal" href="@(CurrentUser.HasPermission(Permissions.Assets.Manage) ? Url.Action("Index", "Assets", new { area = "Assets" }) : null)">
                         <div class="stat-card-head"><span class="stat-card-icon"><i class="bi bi-laptop"></i></span>Assigned Assets</div>
                         <div class="stat-card-value">@m.TotalAssignedAssets</div>
                         <div class="stat-card-foot"><strong>@m.TotalAvailableAssets</strong> in stock</div>
                     </a>
                 </div>
-                <div class="col-sm-6 col-lg-4">
+                <div class="col-sm-6">
                     <a class="stat-card stat-green" href="@(CurrentUser.HasPermission(Permissions.Employees.Manage) ? Url.Action("Index", "Departments", new { area = "Employees" }) : null)">
                         <div class="stat-card-head"><span class="stat-card-icon"><i class="bi bi-diagram-3-fill"></i></span>Departments</div>
                         <div class="stat-card-value">@m.TotalDepartments</div>
                         <div class="stat-card-foot">Active departments</div>
-                    </a>
-                </div>
-                <div class="col-sm-6 col-lg-4">
-                    <a class="stat-card stat-sky" href="@(CurrentUser.HasPermission(Permissions.Roles.Manage) ? Url.Action("Index", "Roles", new { area = "" }) : null)">
-                        <div class="stat-card-head"><span class="stat-card-icon"><i class="bi bi-shield-lock-fill"></i></span>Security &amp; Roles</div>
-                        <div class="stat-card-value">@grantedCount <small>/ @Permissions.All.Count</small></div>
-                        <div class="stat-card-foot">@userRoleTitle permissions</div>
                     </a>
                 </div>
             </div>
@@ -116,28 +125,7 @@
     </div>
 
     <!-- Charts -->
-    <div class="row g-3 mb-3">
-        <div class="col-xl-8">
-            <div class="panel">
-                <div class="panel-head"><h2 class="panel-title">Attendance Statistic</h2><span class="small text-muted">Last 12 months</span></div>
-                <div class="panel-body"><div id="monthlyAttendanceChart"></div></div>
-            </div>
-        </div>
-        <div class="col-xl-4">
-            <div class="panel">
-                <div class="panel-head"><h2 class="panel-title">Employees by Department</h2></div>
-                <div class="panel-body"><div id="departmentChart"></div></div>
-            </div>
-        </div>
-    </div>
-    <div class="row g-3 mb-3">
-        <div class="col-12">
-            <div class="panel">
-                <div class="panel-head"><h2 class="panel-title">Present vs Absent</h2><span class="small text-muted">Last 14 days</span></div>
-                <div class="panel-body"><div id="dailyTrendChart"></div></div>
-            </div>
-        </div>
-    </div>
+    <partial name="_ChartPanels" model="dashboardCharts" />
 
     <!-- Lower Sections: Recent Check-ins & Upcoming Holidays -->
     <div class="row g-4 align-items-start">
@@ -306,7 +294,7 @@ else
             <i class="bi bi-info-circle-fill fs-5 text-warning"></i>
             <span>Welcome back! System operations and schedules are active in <strong>Asia/Dhaka</strong> standard time zone.</span>
         </div>
-        @if (CurrentUser.HasPermission(Permissions.Employees.ViewOwn))
+        @if (!User.IsInRole("Admin") && CurrentUser.HasPermission(Permissions.Employees.ViewOwn))
         {
             <a asp-area="Employees" asp-controller="Employees" asp-action="MyProfile" class="btn btn-sm btn-dark px-3 fw-semibold text-white text-nowrap" style="border-radius: 8px;">
                 <i class="bi bi-person-circle me-1"></i> View Profile
@@ -330,62 +318,3 @@ else
     </div>
 }
 
-@section Scripts {
-    @if (Model.IsManagementDashboard && Model.ManagementDashboard != null)
-    {
-        var charts = Model.ManagementDashboard;
-        <script src="https://cdn.jsdelivr.net/npm/apexcharts@@3.54.1/dist/apexcharts.min.js"></script>
-        <script>
-            (function () {
-                const monthly = @Json.Serialize(charts.MonthlyAttendance);
-                const daily = @Json.Serialize(charts.DailyTrend);
-                const departments = @Json.Serialize(charts.DepartmentHeadcount);
-                if (!window.ApexCharts) return;
-
-                // ApexCharts renders labels into tooltips as HTML, so strip markup characters first
-                const clean = value => String(value).replace(/[<>&"']/g, '');
-                const base = { fontFamily: 'Inter, sans-serif', toolbar: { show: false }, zoom: { enabled: false } };
-                const grid = { borderColor: '#ebecef', strokeDashArray: 4 };
-                const legend = { position: 'top', markers: { radius: 2 } };
-                const render = (id, hasData, options) => {
-                    const el = document.getElementById(id);
-                    if (!el) return;
-                    if (!hasData) { el.innerHTML = '<div class="chart-empty">No data to show yet.</div>'; return; }
-                    new ApexCharts(el, options).render();
-                };
-
-                render('monthlyAttendanceChart', monthly.some(p => p.first + p.second > 0), {
-                    chart: { ...base, type: 'bar', height: 300, stacked: true },
-                    series: [{ name: 'Present', data: monthly.map(p => p.first) }, { name: 'Late', data: monthly.map(p => p.second) }],
-                    colors: ['#25a194', '#ff7a2c'],
-                    plotOptions: { bar: { columnWidth: '38%', borderRadius: 3 } },
-                    dataLabels: { enabled: false },
-                    xaxis: { categories: monthly.map(p => p.label), axisBorder: { show: false }, axisTicks: { show: false } },
-                    grid, legend
-                });
-
-                render('departmentChart', departments.length > 0, {
-                    chart: { ...base, type: 'donut', height: 300 },
-                    series: departments.map(p => p.first),
-                    labels: departments.map(p => clean(p.label)),
-                    colors: ['#25a194', '#ff7a2c', '#ab0ce0', '#00c31d', '#2b55ff', '#04b4ff', '#dc2626', '#6b7280'],
-                    dataLabels: { enabled: false },
-                    plotOptions: { pie: { donut: { size: '68%', labels: { show: true, total: { show: true, label: 'Employees' } } } } },
-                    stroke: { width: 3 },
-                    legend: { position: 'bottom', markers: { radius: 2 } }
-                });
-
-                render('dailyTrendChart', daily.some(p => p.first + p.second > 0), {
-                    chart: { ...base, type: 'area', height: 300 },
-                    series: [{ name: 'Present', data: daily.map(p => p.first) }, { name: 'Absent', data: daily.map(p => p.second) }],
-                    colors: ['#25a194', '#ff7a2c'],
-                    stroke: { curve: 'smooth', width: 3 },
-                    fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.02 } },
-                    dataLabels: { enabled: false },
-                    xaxis: { categories: daily.map(p => p.label), axisBorder: { show: false }, axisTicks: { show: false } },
-                    grid, legend
-                });
-            })();
-        </script>
-    }
-}
