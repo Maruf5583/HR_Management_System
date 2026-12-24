@@ -24,8 +24,14 @@ public record DashboardSummaryDto(
     int TodayOnLeave,
     int TodayWeekendOrHoliday,
     IReadOnlyList<UpcomingHolidayDto> UpcomingHolidays,
-    IReadOnlyList<RecentAttendanceItemDto> RecentAttendances
+    IReadOnlyList<RecentAttendanceItemDto> RecentAttendances,
+    IReadOnlyList<ChartPointDto> MonthlyAttendance,
+    IReadOnlyList<ChartPointDto> DailyTrend,
+    IReadOnlyList<ChartPointDto> DepartmentHeadcount
 );
+
+// One category on a dashboard chart. Second is unused by single-series charts.
+public record ChartPointDto(string Label, int First, int Second = 0);
 
 public record UpcomingHolidayDto(
     DateOnly HolidayDate,

@@ -5,7 +5,7 @@
     var isAnyFilterActive = !string.IsNullOrEmpty(Model.Filter.Search) || Model.Filter.DepartmentId.HasValue || Model.Filter.Status.HasValue || Model.Filter.EmploymentType.HasValue;
     
     var avatarPalettes = new[] {
-        ("#7c3aed", "#f4f3ff", "#e9d5ff"), // Purple
+        ("#25a194", "#e6f7f5", "#99ddd5"), // Purple
         ("#2563eb", "#eff6ff", "#dbeafe"), // Blue
         ("#059669", "#ecfdf3", "#abefc6"), // Emerald
         ("#d97706", "#fffbeb", "#fde68a"), // Amber
@@ -450,7 +450,7 @@
         <!-- Profile Header -->
         <div class="d-flex align-items-center gap-3">
             <div id="drawerAvatarContainer">
-                <div id="drawerAvatarFallback" class="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-xs" style="width: 58px; height: 58px; font-size: 1.4rem; background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%);">
+                <div id="drawerAvatarFallback" class="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-xs" style="width: 58px; height: 58px; font-size: 1.4rem; background: linear-gradient(135deg, #25a194 0%, #2bb5a6 100%);">
                     AU
                 </div>
                 <img id="drawerAvatarImg" src="" alt="Avatar" class="rounded-3 shadow-xs d-none" style="width: 58px; height: 58px; object-fit: cover; border: 1px solid #eaecf0;" onerror="this.classList.add('d-none'); document.getElementById('drawerAvatarFallback').classList.remove('d-none');" />

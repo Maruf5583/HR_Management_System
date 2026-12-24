@@ -43,13 +43,13 @@
     <style>
         :root {
             /* Sidebar Matching Purple/Violet Palette */
-            --primary: #7c3aed;
-            --primary-hover: #6d28d9;
-            --primary-active: #5b21b6;
-            --primary-focus: rgba(124, 58, 237, 0.16);
-            --primary-light: #f4f3ff;
-            --primary-border: #e9d5ff;
-            --primary-gradient: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%);
+            --primary: #25a194;
+            --primary-hover: #1c7f73;
+            --primary-active: #17695f;
+            --primary-focus: rgba(37, 161, 148, 0.16);
+            --primary-light: #e6f7f5;
+            --primary-border: #99ddd5;
+            --primary-gradient: linear-gradient(135deg, #25a194 0%, #2bb5a6 100%);
             
             --slate-900: #101828;
             --slate-800: #1d2939;
@@ -93,14 +93,14 @@
             padding: 2.75rem 2.25rem 2.25rem;
             border: 1px solid rgba(226, 232, 240, 0.9);
             box-shadow: 0 10px 25px -5px rgba(16, 24, 40, 0.05),
-                        0 20px 45px -10px rgba(124, 58, 237, 0.12),
+                        0 20px 45px -10px rgba(37, 161, 148, 0.12),
                         0 0 0 1px rgba(241, 245, 249, 0.6);
             transition: all 0.25s ease-in-out;
         }
 
         .login-container:hover {
             box-shadow: 0 14px 34px -4px rgba(16, 24, 40, 0.08),
-                        0 26px 52px -8px rgba(124, 58, 237, 0.16),
+                        0 26px 52px -8px rgba(37, 161, 148, 0.16),
                         0 0 0 1px rgba(226, 232, 240, 0.85);
         }
 
@@ -123,7 +123,7 @@
             align-items: center;
             justify-content: center;
             font-size: 1.5rem;
-            box-shadow: 0 8px 18px rgba(124, 58, 237, 0.35);
+            box-shadow: 0 8px 18px rgba(37, 161, 148, 0.35);
             flex-shrink: 0;
         }
 
@@ -190,7 +190,7 @@
         .custom-input:focus {
             background-color: #ffffff;
             border-color: var(--primary);
-            box-shadow: 0 0 0 4px var(--primary-focus), 0 2px 6px rgba(124, 58, 237, 0.1);
+            box-shadow: 0 0 0 4px var(--primary-focus), 0 2px 6px rgba(37, 161, 148, 0.1);
         }
 
         .password-wrapper {
@@ -252,12 +252,12 @@
             justify-content: center;
             gap: 8px;
             transition: all 0.2s ease;
-            box-shadow: 0 4px 14px rgba(124, 58, 237, 0.35);
+            box-shadow: 0 4px 14px rgba(37, 161, 148, 0.35);
         }
 
         .btn-login:hover {
-            background: linear-gradient(135deg, #6d28d9 0%, #4f46e5 100%);
-            box-shadow: 0 8px 22px rgba(124, 58, 237, 0.45);
+            background: linear-gradient(135deg, #1c7f73 0%, #1c7f73 100%);
+            box-shadow: 0 8px 22px rgba(37, 161, 148, 0.45);
             transform: translateY(-1px);
             color: #ffffff;
         }
@@ -265,7 +265,7 @@
         .btn-login:active {
             background: var(--primary-active);
             transform: translateY(0);
-            box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3);
+            box-shadow: 0 2px 8px rgba(37, 161, 148, 0.3);
         }
 
         /* Error Banner */
@@ -322,8 +322,8 @@
 
         .demo-cred-card:hover {
             background: #ffffff;
-            border-color: #c4b5fd;
-            box-shadow: 0 4px 12px rgba(124, 58, 237, 0.1);
+            border-color: #99ddd5;
+            box-shadow: 0 4px 12px rgba(37, 161, 148, 0.1);
             transform: translateY(-1px);
         }
 
@@ -421,7 +421,7 @@
 
             <div class="demo-cred-card" onclick="fillCreds('hr@hrms.local', 'Hr@123456', this)">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="badge text-white px-2 py-1" style="background-color: #6366f1; font-size: 0.72rem;">HR</span>
+                    <span class="badge text-white px-2 py-1" style="background-color: #2bb5a6; font-size: 0.72rem;">HR</span>
                     <span class="fw-medium text-dark">hr@hrms.local</span>
                 </div>
                 <span class="font-monospace text-muted small">Hr@123456</span>

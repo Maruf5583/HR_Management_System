@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hrms.Attendance.Domain.Enums;
 using Hrms.Employees.Domain.Enums;
 using Hrms.Leave.Domain.Enums;
@@ -125,6 +126,51 @@ public class ReportsQueryService : IReportsQueryService
             x.LateMinutes
         )).ToList();
 
+        // 6. Chart data
+        var chartStart = new DateOnly(today.Year, today.Month, 1).AddMonths(-11);
+        var statusByDay = await _context.AttendanceDays
+            .AsNoTracking()
+            .Where(a => a.WorkDate >= chartStart && a.WorkDate <= today)
+            .GroupBy(a => new { a.WorkDate, a.Status })
+            .Select(g => new { g.Key.WorkDate, g.Key.Status, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        var monthlyAttendance = Enumerable.Range(0, 12)
+            .Select(i => chartStart.AddMonths(i))
+            .Select(month =>
+            {
+                var rows = statusByDay.Where(x => x.WorkDate.Year == month.Year && x.WorkDate.Month == month.Month).ToList();
+                return new ChartPointDto(
+                    month.ToString("MMM", CultureInfo.InvariantCulture),
+                    rows.Where(x => x.Status == AttendanceStatus.Present).Sum(x => x.Count),
+                    rows.Where(x => x.Status == AttendanceStatus.Late).Sum(x => x.Count));
+            })
+            .ToList();
+
+        var dailyTrend = Enumerable.Range(0, 14)
+            .Select(i => today.AddDays(i - 13))
+            .Select(date =>
+            {
+                var rows = statusByDay.Where(x => x.WorkDate == date).ToList();
+                return new ChartPointDto(
+                    date.ToString("dd MMM", CultureInfo.InvariantCulture),
+                    rows.Where(x => x.Status is AttendanceStatus.Present or AttendanceStatus.Late or AttendanceStatus.HalfDay).Sum(x => x.Count),
+                    rows.Where(x => x.Status == AttendanceStatus.Absent).Sum(x => x.Count));
+            })
+            .ToList();
+
+        var headcount = await (from e in _context.Employees.AsNoTracking()
+                               join d in _context.Departments.AsNoTracking() on e.DepartmentId equals d.DepartmentId
+                               where e.Status == EmployeeStatus.Active
+                               group e by d.Name into g
+                               select new { Name = g.Key, Count = g.Count() })
+                               .ToListAsync(cancellationToken);
+
+        var departmentHeadcount = headcount
+            .OrderByDescending(x => x.Count)
+            .Select(x => new ChartPointDto(x.Name, x.Count))
+            .ToList();
+
         return new DashboardSummaryDto(
             TotalActiveEmployees: totalActiveEmployees,
             TotalDepartments: totalDepartments,
@@ -142,7 +188,10 @@ public class ReportsQueryService : IReportsQueryService
             TodayOnLeave: onLeave,
             TodayWeekendOrHoliday: weekendOrHoliday,
             UpcomingHolidays: holidays,
-            RecentAttendances: recentAttendances
+            RecentAttendances: recentAttendances,
+            MonthlyAttendance: monthlyAttendance,
+            DailyTrend: dailyTrend,
+            DepartmentHeadcount: departmentHeadcount
         );
     }
 

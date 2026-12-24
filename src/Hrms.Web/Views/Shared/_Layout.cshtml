@@ -110,10 +110,11 @@
     }
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
 </head>
 <body class="d-flex flex-column min-vh-100 @(CurrentUser.IsAuthenticated ? "app-shell-active" : "")">
     @if (CurrentUser.IsAuthenticated)
@@ -142,6 +143,26 @@
                 <button type="button" class="btn btn-sm btn-light border-0 d-lg-none" id="mobileSidebarClose" title="Close menu" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; border-radius: 8px;">
                     <i class="bi bi-x-lg"></i>
                 </button>
+            </div>
+
+            <!-- Signed-in user -->
+            <div class="sidebar-user-wrap">
+                <a class="sidebar-user-card" asp-area="Employees" asp-controller="Employees" asp-action="MyProfile" title="@CurrentUser.Email">
+                    @if (!string.IsNullOrWhiteSpace(photoUrl))
+                    {
+                        <img src="@photoUrl" alt="@CurrentUser.Email" class="sidebar-user-photo" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');" />
+                        <span class="sidebar-user-avatar d-none">@userInitial</span>
+                    }
+                    else
+                    {
+                        <span class="sidebar-user-avatar">@userInitial</span>
+                    }
+                    <span class="sidebar-user-info">
+                        <span class="sidebar-user-name">@(CurrentUser.Email?.Split('@')[0])</span>
+                        <span class="sidebar-user-role">@userRoleTitle</span>
+                    </span>
+                    <i class="bi bi-chevron-right sidebar-user-chevron"></i>
+                </a>
             </div>
 
             <!-- Sidebar Navigation Links -->
@@ -571,27 +592,6 @@
             </div>
 
             <!-- Sidebar User Profile Footer (Static display, no dropdown) -->
-            <div class="sidebar-footer">
-                <div class="sidebar-user-card" style="cursor: default;">
-                    @if (!string.IsNullOrWhiteSpace(photoUrl))
-                    {
-                        <img src="@photoUrl" alt="@CurrentUser.Email" class="rounded-circle shadow-sm" style="width: 36px; height: 36px; object-fit: cover; border: 2px solid #e2e8f0;" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('d-none');" />
-                        <div class="sidebar-user-avatar d-none">
-                            @userInitial
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="sidebar-user-avatar">
-                            @userInitial
-                        </div>
-                    }
-                    <div class="sidebar-user-info text-truncate flex-grow-1">
-                        <div class="fw-semibold text-dark small text-truncate" style="line-height: 1.2;">@CurrentUser.Email</div>
-                        <div class="text-muted" style="font-size: 0.72rem;">@userRoleTitle</div>
-                    </div>
-                </div>
-            </div>
         </aside>
 
         <!-- Main Layout Area (Right side of Sidebar) -->
@@ -602,13 +602,6 @@
                     <button type="button" class="sidebar-toggle-btn" id="sidebarToggle" title="Toggle Sidebar">
                         <i class="bi bi-list"></i>
                     </button>
-                    <div>
-                        <h5 class="topbar-page-title mb-0" style="font-size: 0.95rem; font-weight: 600;">@(ViewData["Title"] ?? "Dashboard")</h5>
-                        @if (ViewData["Subtitle"] != null)
-                        {
-                            <div class="topbar-page-subtitle text-muted d-none d-md-block" style="font-size: 0.73rem; line-height: 1.2;">@ViewData["Subtitle"]</div>
-                        }
-                    </div>
                 </div>
 
                 <div class="topbar-right">
@@ -734,6 +727,18 @@
                     </div>
                 }
 
+                @if (currentController != "Account")
+                {
+                    <div class="page-head">
+                        <h1 class="page-head-title">@(ViewData["Title"] ?? "Dashboard")</h1>
+                        <div class="page-head-crumb">
+                            <a asp-area="" asp-controller="Home" asp-action="Index">@companyName</a>
+                            <i class="bi bi-arrow-right-short"></i>
+                            <span>@(ViewData["Subtitle"] ?? ViewData["Title"] ?? "Dashboard")</span>
+                        </div>
+                    </div>
+                }
+
                 @RenderBody()
             </main>
         </div>
@@ -772,14 +777,6 @@
                         // Desktop: toggle collapsed/hidden sidebar
                         document.body.classList.toggle('sidebar-collapsed');
                         localStorage.setItem('sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? 'true' : 'false');
-                    }
-                });
-
-                // When sidebar is collapsed in desktop mini mode, clicking it (or its items) expands it back to full width
-                sidebar.addEventListener('click', function (e) {
-                    if (window.innerWidth >= 992 && document.body.classList.contains('sidebar-collapsed')) {
-                        document.body.classList.remove('sidebar-collapsed');
-                        localStorage.setItem('sidebar_collapsed', 'false');
                     }
                 });
             }
