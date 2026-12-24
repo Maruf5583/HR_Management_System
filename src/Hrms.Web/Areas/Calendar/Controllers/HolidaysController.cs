@@ -26,9 +26,9 @@ public class HolidaysController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(int? year, int? month, HolidayType? type)
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Hrms.Web.Infrastructure.SystemClock.Now.Year;
         var selectedYear = year ?? currentYear;
-        var selectedMonth = Math.Clamp(month ?? DateTime.UtcNow.Month, 1, 12);
+        var selectedMonth = Math.Clamp(month ?? Hrms.Web.Infrastructure.SystemClock.Now.Month, 1, 12);
 
         var holidays = await _holidayService.GetHolidaysAsync(selectedYear, type);
         var workingDays = await _workingDayService.GetWorkingDaysAsync();
@@ -208,7 +208,7 @@ public class HolidaysController : Controller
             return RedirectToAction(nameof(Index), new { year = returnYear, month = returnMonth });
         }
 
-        var year = returnYear ?? DateTime.UtcNow.Year;
+        var year = returnYear ?? Hrms.Web.Infrastructure.SystemClock.Now.Year;
         var holidays = await _holidayService.GetHolidaysAsync(year);
         var matchingIds = holidays
             .Where(h => string.Equals(h.Name.Trim(), holidayName.Trim(), StringComparison.OrdinalIgnoreCase))

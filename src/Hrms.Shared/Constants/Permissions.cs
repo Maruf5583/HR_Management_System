@@ -91,6 +91,7 @@ public static class Permissions
         Shifts.Manage,
         Shifts.ViewOwn,
         Holidays.View,
+        Holidays.Manage,
         Leave.ViewOwn,
         Leave.ViewAll,
         Leave.Manage,
@@ -114,6 +115,7 @@ public static class Permissions
         {
             Users.Manage,
             Roles.Manage,
+            Holidays.Manage,
             Settings.Manage,
             Audit.View
         })

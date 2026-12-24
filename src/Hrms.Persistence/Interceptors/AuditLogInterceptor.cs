@@ -1,10 +1,15 @@
 using System.Text.Json;
+using Hrms.Assets.Domain.Entities;
+using Hrms.Attendance.Domain.Entities;
 using Hrms.Audit.Domain.Entities;
 using Hrms.Audit.Infrastructure.Common;
 using Hrms.Calendar.Domain.Entities;
 using Hrms.Employees.Domain.Entities;
+using Hrms.Leave.Domain.Entities;
+using Hrms.Settings.Domain.Entities;
 using Hrms.Shared.Abstractions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Hrms.Persistence.Interceptors;
@@ -44,7 +49,7 @@ public class AuditLogInterceptor : SaveChangesInterceptor
         var ipAddress = _currentUser.IpAddress;
 
         var entriesToAudit = context.ChangeTracker.Entries()
-            .Where(e => IsAuditableDomainEntity(e.Entity) &&
+            .Where(e => IsAuditable(e) &&
                         (e.State == EntityState.Added || e.State == EntityState.Modified || e.State == EntityState.Deleted))
             .ToList();
 
@@ -59,8 +64,8 @@ public class AuditLogInterceptor : SaveChangesInterceptor
 
         foreach (var entry in entriesToAudit)
         {
-            var entityName = GetEntityName(entry.Entity);
-            var entityId = GetEntityId(entry.Entity);
+            var entityName = entry.Metadata.ClrType.Name;
+            var entityId = GetEntityId(entry);
 
             if (entry.State == EntityState.Added)
             {
@@ -72,7 +77,7 @@ public class AuditLogInterceptor : SaveChangesInterceptor
                 foreach (var prop in entry.Properties)
                 {
                     if (IsIgnoredProperty(prop.Metadata.Name)) continue;
-                    newValues[prop.Metadata.Name] = FormatValue(prop.CurrentValue);
+                    newValues[prop.Metadata.Name] = AuditValue(prop.Metadata.Name, prop.CurrentValue);
                 }
 
                 var newJson = AuditDataSanitizer.SanitizeJson(JsonSerializer.Serialize(newValues));
@@ -104,8 +109,8 @@ public class AuditLogInterceptor : SaveChangesInterceptor
 
                     if (!ValuesEqual(origVal, currVal))
                     {
-                        oldValues[prop.Metadata.Name] = FormatValue(origVal);
-                        newValues[prop.Metadata.Name] = FormatValue(currVal);
+                        oldValues[prop.Metadata.Name] = AuditValue(prop.Metadata.Name, origVal);
+                        newValues[prop.Metadata.Name] = AuditValue(prop.Metadata.Name, currVal);
                     }
                 }
 
@@ -147,7 +152,7 @@ public class AuditLogInterceptor : SaveChangesInterceptor
                 foreach (var prop in entry.Properties)
                 {
                     if (IsIgnoredProperty(prop.Metadata.Name)) continue;
-                    oldValues[prop.Metadata.Name] = FormatValue(prop.OriginalValue);
+                    oldValues[prop.Metadata.Name] = AuditValue(prop.Metadata.Name, prop.OriginalValue);
                 }
 
                 var oldJson = AuditDataSanitizer.SanitizeJson(JsonSerializer.Serialize(oldValues));
@@ -172,39 +177,29 @@ public class AuditLogInterceptor : SaveChangesInterceptor
         }
     }
 
-    private static bool IsAuditableDomainEntity(object entity)
+    private bool IsAuditable(EntityEntry entry) => entry.Entity switch
     {
-        return entity is Employee or Department or Designation or Grade
-            or Shift or ShiftVersion or ShiftAssignment or Holiday or CompanyWorkingDay;
+        Employee or Department or Designation or Grade or EmployeeBankDetail
+            or Shift or ShiftVersion or ShiftAssignment or Holiday or CompanyWorkingDay
+            or Asset or AssetAssignment or AssetRequest
+            or LeaveType or LeaveBalance or LeaveRecord
+            or AttendanceRequest or Setting or Hrms.Payroll.Domain.Entities.Payslip => true,
+        // Employees' own clock-ins are routine; a change made for someone else is audited.
+        AttendanceDay day => day.EmployeeId != _currentUser.EmployeeId,
+        _ => false
+    };
+
+    private static string? GetEntityId(EntityEntry entry)
+    {
+        var key = entry.Metadata.FindPrimaryKey()?.Properties[0];
+        return key == null ? null : entry.Property(key.Name).CurrentValue?.ToString();
     }
 
-    private static string GetEntityName(object entity) => entity switch
-    {
-        Department => "Department",
-        Designation => "Designation",
-        Grade => "Grade",
-        Employee => "Employee",
-        Shift => "Shift",
-        ShiftVersion => "ShiftVersion",
-        ShiftAssignment => "ShiftAssignment",
-        Holiday => "Holiday",
-        CompanyWorkingDay => "CompanyWorkingDay",
-        _ => entity.GetType().Name
-    };
-
-    private static string? GetEntityId(object entity) => entity switch
-    {
-        Department d => d.DepartmentId.ToString(),
-        Designation des => des.DesignationId.ToString(),
-        Grade g => g.GradeId.ToString(),
-        Employee e => e.EmployeeId.ToString(),
-        Shift s => s.ShiftId.ToString(),
-        ShiftVersion sv => sv.ShiftVersionId.ToString(),
-        ShiftAssignment sa => sa.ShiftAssignmentId.ToString(),
-        Holiday h => h.HolidayId.ToString(),
-        CompanyWorkingDay cwd => cwd.CompanyWorkingDayId.ToString(),
-        _ => null
-    };
+    /// <summary>Bank account numbers are recorded as the last four digits only.</summary>
+    private static object? AuditValue(string propName, object? value)
+        => propName is "AccountNumber" or "RoutingNumber" && value is string { Length: > 0 } number
+            ? "****" + number[^Math.Min(4, number.Length)..]
+            : FormatValue(value);
 
     private static bool IsIgnoredProperty(string propName)
     {

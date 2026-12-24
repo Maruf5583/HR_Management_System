@@ -6,6 +6,7 @@ using Hrms.Leave.Domain.Enums;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.LeaveBalances;
 
@@ -26,7 +27,10 @@ public class StartNewLeaveYearHandler : IStartNewLeaveYearHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<StartNewLeaveYearHandler> _logger;
+
     public StartNewLeaveYearHandler(
+        ILogger<StartNewLeaveYearHandler> logger,
         ILeaveDbContext context,
         ILeaveBalanceRepository balanceRepository,
         ILeaveTypeRepository typeRepository,
@@ -35,6 +39,7 @@ public class StartNewLeaveYearHandler : IStartNewLeaveYearHandler
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _balanceRepository = balanceRepository;
         _typeRepository = typeRepository;
@@ -115,7 +120,8 @@ public class StartNewLeaveYearHandler : IStartNewLeaveYearHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result<int>.Failure($"Failed to initialize leave year: {ex.Message}");
+                _logger.LogError(ex, "Failed to initialize leave year");
+                return Result<int>.Failure("Failed to initialize leave year. Please try again.");
             }
         });
     }

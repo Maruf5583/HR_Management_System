@@ -97,7 +97,7 @@
                         <a asp-action="Index" asp-route-year="@prevMonthYear" asp-route-month="@prevMonth" asp-route-type="@Model.SelectedType" class="btn btn-light border text-secondary shadow-xs" title="Previous Month">
                             <i class="bi bi-chevron-left"></i> Prev
                         </a>
-                        <a asp-action="Index" asp-route-year="@DateTime.UtcNow.Year" asp-route-month="@DateTime.UtcNow.Month" class="btn btn-primary shadow-xs">
+                        <a asp-action="Index" asp-route-year="@Hrms.Web.Infrastructure.SystemClock.Now.Year" asp-route-month="@Hrms.Web.Infrastructure.SystemClock.Now.Month" class="btn btn-primary shadow-xs">
                             Current Month
                         </a>
                         <a asp-action="Index" asp-route-year="@nextMonthYear" asp-route-month="@nextMonth" asp-route-type="@Model.SelectedType" class="btn btn-light border text-secondary shadow-xs" title="Next Month">
@@ -168,7 +168,7 @@
                     {
                         var cellDate = new DateOnly(Model.ViewYear, Model.ViewMonth, day);
                         var holiday = Model.Holidays.FirstOrDefault(h => h.HolidayDate == cellDate);
-                        var isToday = cellDate == DateOnly.FromDateTime(DateTime.UtcNow);
+                        var isToday = cellDate == Hrms.Web.Infrastructure.SystemClock.Today;
                         var isWeekendDay = Model.IsWeekend(cellDate.DayOfWeek);
 
                         <div class="col p-1">
@@ -529,11 +529,11 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Start Date <span class="text-danger">*</span></label>
-                            <input type="date" name="StartDate" class="form-control" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+                            <input type="date" name="StartDate" class="form-control" value="@Hrms.Web.Infrastructure.SystemClock.Now.ToString("yyyy-MM-dd")" required />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">End Date <span class="text-danger">*</span></label>
-                            <input type="date" name="EndDate" class="form-control" value="@DateTime.UtcNow.AddDays(2).ToString("yyyy-MM-dd")" required />
+                            <input type="date" name="EndDate" class="form-control" value="@Hrms.Web.Infrastructure.SystemClock.Now.AddDays(2).ToString("yyyy-MM-dd")" required />
                         </div>
                     </div>
                     <div class="mb-3">

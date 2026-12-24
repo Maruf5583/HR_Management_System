@@ -107,7 +107,7 @@
                                         <span class="fw-bold text-dark text-capitalize">@category.Key</span>
                                         <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.7rem;">@category.Value.Count</span>
                                     </div>
-                                    <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" style="font-size: 0.76rem;" onclick="toggleCategory('@category.Key')">
+                                    <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" style="font-size: 0.76rem;" onclick="toggleCategory('@Js(category.Key)')">
                                         Toggle
                                     </button>
                                 </div>

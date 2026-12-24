@@ -41,7 +41,7 @@
 
     <!-- PROBATION CARD -->
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-xs p-3 h-100 kpi-filter-card @(Model.ProbationCount == 0 ? "opacity-75" : "")" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important; cursor: pointer;" onclick="setEmployeeClientFilter('status', 'Probation', 'Probation', null)" title="Filter: Probation Employees">
+        <div class="card border-0 shadow-xs p-3 h-100 kpi-filter-card @(Model.ProbationCount == 0 ? "opacity-75" : "")" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important; cursor: pointer;" onclick="setEmployeeClientFilter('type', 'Probation', 'Probation', null)" title="Filter: Probation Employees">
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <span class="text-secondary small fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">Probation</span>
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-medium" style="font-size: 0.68rem;">Review Due</span>
@@ -109,7 +109,7 @@
                     {
                         var isSel = Model.Filter.DepartmentId.HasValue && Model.Filter.DepartmentId.Value.ToString() == dept.Value;
                         <li>
-                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="setEmployeeClientFilter('dept', '@dept.Value', '@dept.Text', this)">
+                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="setEmployeeClientFilter('dept', '@Js(dept.Value)', '@Js(dept.Text)', this)">
                                 <span>@dept.Text</span>
                                 @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                             </a>
@@ -145,7 +145,7 @@
                 {
                     var isSel = Model.Filter.Status == st;
                     <li>
-                        <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="setEmployeeClientFilter('status', '@st', '@st', this)">
+                        <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="setEmployeeClientFilter('status', '@Js(st)', '@Js(st)', this)">
                             <span>@st</span>
                             @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                         </a>
@@ -180,7 +180,7 @@
                 {
                     var isSel = Model.Filter.EmploymentType == et;
                     <li>
-                        <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="setEmployeeClientFilter('type', '@et', '@et', this)">
+                        <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="setEmployeeClientFilter('type', '@Js(et)', '@Js(et)', this)">
                             <span>@et</span>
                             @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                         </a>
@@ -303,7 +303,7 @@
                             data-dept="@(emp.DepartmentName?.ToLowerInvariant() ?? "")"
                             data-status="@emp.Status"
                             data-type="@emp.EmploymentType"
-                            onclick="handleEmployeeRowClick(event, '@detailsUrl')">
+                            onclick="handleEmployeeRowClick(event, '@Js(detailsUrl)')">
                             
                             <td class="ps-3">
                                 <input class="form-check-input employee-checkbox" type="checkbox" value="@emp.EmployeeId" />
@@ -593,7 +593,8 @@
                 }
             }
 
-            filterEmployeesRealtime();
+            // Filters run on the server so that every page is searched, not only the rows shown here.
+            document.getElementById('employeesFilterForm')?.submit();
         }
 
         function filterEmployeesRealtime() {
@@ -775,7 +776,7 @@
             };
 
             if (actionType === 'deactivate') {
-                window.hrmsConfirm(`Are you sure you want to deactivate <strong>${checkedBoxes.length}</strong> selected employee(s)?`, performSubmit, {
+                window.hrmsConfirm(`Are you sure you want to deactivate ${checkedBoxes.length} selected employee(s)?`, performSubmit, {
                     title: 'Deactivate Employees',
                     btnText: 'Confirm Deactivation'
                 });

@@ -17,12 +17,16 @@ public class MyLeaveController : Controller
     private readonly ICancelPendingLeaveHandler _cancelHandler;
     private readonly IGetLeaveTypesHandler _typesHandler;
 
+    private readonly Hrms.Web.Infrastructure.LeaveDocumentStore _documents;
+
     public MyLeaveController(
+        Hrms.Web.Infrastructure.LeaveDocumentStore documents,
         IGetMyLeaveSummaryHandler summaryHandler,
         IApplyLeaveHandler applyHandler,
         ICancelPendingLeaveHandler cancelHandler,
         IGetLeaveTypesHandler typesHandler)
     {
+        _documents = documents;
         _summaryHandler = summaryHandler;
         _applyHandler = applyHandler;
         _cancelHandler = cancelHandler;
@@ -39,7 +43,7 @@ public class MyLeaveController : Controller
         ViewBag.ActiveLeaveTypes = new SelectList(activeTypes, "LeaveTypeId", "Name");
         ViewBag.ActiveTab = activeTab;
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = Hrms.Web.Infrastructure.SystemClock.Today;
         var applyModel = new ApplyLeaveViewModel
         {
             StartDate = TempData["SubmittedStartDate"] != null && DateOnly.TryParse(TempData["SubmittedStartDate"]?.ToString(), out var sDate) ? sDate : today,
@@ -61,7 +65,8 @@ public class MyLeaveController : Controller
     [Authorize(Policy = Permissions.Leave.Apply)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Apply([Bind(Prefix = "Apply")] ApplyLeaveViewModel model)
+    [RequestSizeLimit(4 * 1024 * 1024)]
+    public async Task<IActionResult> Apply([Bind(Prefix = "Apply")] ApplyLeaveViewModel model, IFormFile? document)
     {
         // Safe fallback in case form was posted without "Apply." prefix or with it
         if (model.StartDate == default)
@@ -98,18 +103,43 @@ public class MyLeaveController : Controller
             return RedirectToAction(nameof(Index), new { activeTab = "request" });
         }
 
-        var command = new ApplyLeaveCommand(
-            model.LeaveTypeId,
-            model.StartDate,
-            model.EndDate,
-            model.IsHalfDay,
-            model.Reason
-        );
-
-        var result = await _applyHandler.HandleAsync(command);
-        if (!result.IsSuccess)
+        string? attachmentKey = null;
+        string? error = null;
+        if (document != null)
         {
-            TempData["ErrorMessage"] = result.Error.Message;
+            var saved = await _documents.SaveAsync(document);
+            if (saved.IsSuccess)
+            {
+                attachmentKey = saved.Value;
+            }
+            else
+            {
+                error = saved.Error.Message;
+            }
+        }
+
+        if (error == null)
+        {
+            var result = await _applyHandler.HandleAsync(new ApplyLeaveCommand(
+                model.LeaveTypeId,
+                model.StartDate,
+                model.EndDate,
+                model.IsHalfDay,
+                model.Reason,
+                attachmentKey));
+            if (!result.IsSuccess)
+            {
+                error = result.Error.Message;
+                if (attachmentKey != null)
+                {
+                    _documents.Delete(attachmentKey);
+                }
+            }
+        }
+
+        if (error != null)
+        {
+            TempData["ErrorMessage"] = error;
             TempData["SubmittedStartDate"] = model.StartDate.ToString("yyyy-MM-dd");
             TempData["SubmittedEndDate"] = model.EndDate.ToString("yyyy-MM-dd");
             TempData["SubmittedLeaveTypeId"] = model.LeaveTypeId.ToString();

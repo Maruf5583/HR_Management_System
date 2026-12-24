@@ -4,6 +4,7 @@ using Hrms.Employees.Application.Models;
 using Hrms.Employees.Application.Services;
 using Hrms.Employees.Domain.Entities;
 using Hrms.Employees.Domain.Enums;
+using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,14 +17,17 @@ public class GradeService : IGradeService
     private readonly IEmployeesDbContext _context;
     private readonly IValidator<CreateGradeModel> _createValidator;
     private readonly IValidator<UpdateGradeModel> _updateValidator;
+    private readonly ICurrentUser _currentUser;
 
     public GradeService(
         IGradeRepository repository,
         IDesignationRepository designationRepository,
         IEmployeesDbContext context,
         IValidator<CreateGradeModel> createValidator,
-        IValidator<UpdateGradeModel> updateValidator)
+        IValidator<UpdateGradeModel> updateValidator,
+        ICurrentUser currentUser)
     {
+        _currentUser = currentUser;
         _repository = repository;
         _designationRepository = designationRepository;
         _context = context;
@@ -141,9 +145,9 @@ public class GradeService : IGradeService
             return Result.Failure(new Error("Designation.NotFound", "Selected designation not found."));
         }
 
-        if (designation.Status != EntityStatus.Active && grade.DesignationId != model.DesignationId)
+        if (grade.DesignationId != model.DesignationId)
         {
-            return Result.Failure(new Error("Designation.Inactive", "Cannot move grade to an inactive designation."));
+            return Result.Failure(new Error("Grade.CannotMove", "A grade cannot be moved to another designation. Create a new grade there instead."));
         }
 
         if (await _repository.ExistsByCodeAsync(model.Code.Trim(), model.Id, cancellationToken))
@@ -154,6 +158,14 @@ public class GradeService : IGradeService
         if (await _repository.ExistsByLevelAsync(model.DesignationId, model.Level.Trim(), model.Id, cancellationToken))
         {
             return Result.Failure(new Error("Grade.DuplicateLevel", $"A grade with level '{model.Level.Trim()}' already exists for this designation."));
+        }
+
+        if (model.Salary != grade.Salary &&
+            _currentUser.EmployeeId is { } own &&
+            _currentUser.IsActingOnSelf(own) &&
+            await _context.Employees.AnyAsync(e => e.EmployeeId == own && e.GradeId == grade.GradeId, cancellationToken))
+        {
+            return Result.Failure(new Error("Grade.OwnSalary", "You cannot change the salary of your own grade. Ask an Admin."));
         }
 
         grade.Update(model.DesignationId, model.Level.Trim(), model.Code.Trim(), model.Salary);

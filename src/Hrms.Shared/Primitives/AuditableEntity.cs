@@ -1,6 +1,6 @@
 namespace Hrms.Shared.Primitives;
 
-public abstract class AuditableEntity
+public abstract class AuditableEntity : IAuditableEntity
 {
     public DateTime CreatedAtUtc { get; set; }
     public Guid? CreatedByUserId { get; set; }

@@ -6,6 +6,9 @@ using Hrms.Identity.Application.Services;
 using Hrms.Identity.Domain.Entities;
 using Hrms.Identity.Domain.Enums;
 using Hrms.Identity.Domain.Services;
+using System.Security.Claims;
+using Hrms.Shared.Abstractions;
+using Hrms.Shared.Constants;
 using Hrms.Shared.Primitives;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -17,15 +20,30 @@ public class UserService : IUserService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IAuditWriter? _auditWriter;
+    private readonly ICurrentUser? _currentUser;
 
     public UserService(
         UserManager<ApplicationUser> userManager,
         RoleManager<ApplicationRole> roleManager,
-        IAuditWriter? auditWriter = null)
+        IAuditWriter? auditWriter = null,
+        ICurrentUser? currentUser = null)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _auditWriter = auditWriter;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>Refuses to touch an account that holds more than the signed-in user does.</summary>
+    private async Task<Result> CanManageAsync(ApplicationUser target)
+    {
+        foreach (var role in await _userManager.GetRolesAsync(target))
+        {
+            var check = await PrivilegeGuard.CanUseRoleAsync(_currentUser, _roleManager, role);
+            if (check.IsFailure) return check;
+        }
+
+        return Result.Success();
     }
 
     public async Task<IReadOnlyList<UserDto>> GetUsersAsync(CancellationToken cancellationToken = default)
@@ -86,6 +104,12 @@ public class UserService : IUserService
             return Result<Guid>.Failure($"Role '{model.RoleName}' does not exist.");
         }
 
+        var allowed = await PrivilegeGuard.CanUseRoleAsync(_currentUser, _roleManager, model.RoleName);
+        if (allowed.IsFailure)
+        {
+            return Result<Guid>.Failure(allowed.Error.Message);
+        }
+
         var user = new ApplicationUser
         {
             UserName = model.Email,
@@ -109,6 +133,9 @@ public class UserService : IUserService
             var errors = string.Join("; ", roleResult.Errors.Select(e => e.Description));
             return Result<Guid>.Failure($"User created but role assignment failed: {errors}");
         }
+
+        // Someone else chose this password, so the owner replaces it at first sign-in.
+        await _userManager.AddClaimAsync(user, new Claim(AccountClaims.MustChangePassword, "true"));
 
         if (_auditWriter != null)
         {
@@ -149,6 +176,18 @@ public class UserService : IUserService
             }
         }
 
+        var canManage = await CanManageAsync(user);
+        if (canManage.IsFailure)
+        {
+            return canManage;
+        }
+
+        var canAssign = await PrivilegeGuard.CanUseRoleAsync(_currentUser, _roleManager, model.RoleName);
+        if (canAssign.IsFailure)
+        {
+            return canAssign;
+        }
+
         var currentRoles = await _userManager.GetRolesAsync(user);
         bool isCurrentlyAdmin = currentRoles.Contains(ApplicationRole.AdminRoleName, StringComparer.OrdinalIgnoreCase);
         bool willBeAdmin = string.Equals(model.RoleName, ApplicationRole.AdminRoleName, StringComparison.OrdinalIgnoreCase);
@@ -181,7 +220,8 @@ public class UserService : IUserService
             return Result.Failure(errors);
         }
 
-        if (!currentRoles.Contains(model.RoleName, StringComparer.OrdinalIgnoreCase))
+        // The user ends up with exactly the selected role; no other role stays behind unseen.
+        if (currentRoles.Count != 1 || !string.Equals(currentRoles[0], model.RoleName, StringComparison.OrdinalIgnoreCase))
         {
             var removeResult = await _userManager.RemoveFromRolesAsync(user, currentRoles);
             if (!removeResult.Succeeded)
@@ -227,9 +267,20 @@ public class UserService : IUserService
             return Result.Failure("User not found.");
         }
 
+        var canManage = await CanManageAsync(user);
+        if (canManage.IsFailure)
+        {
+            return canManage;
+        }
+
         if (user.Status == newStatus)
         {
             return Result.Success();
+        }
+
+        if (newStatus == UserStatus.Inactive && _currentUser?.UserId == user.Id)
+        {
+            return Result.Failure("You cannot deactivate your own account.");
         }
 
         if (newStatus == UserStatus.Inactive)
@@ -277,10 +328,21 @@ public class UserService : IUserService
 
     public async Task<Result> ResetPasswordAsync(Guid id, string newPassword, CancellationToken cancellationToken = default)
     {
+        if (id == _currentUser?.UserId)
+        {
+            return Result.Failure("Use Change Password in your profile menu for your own account.");
+        }
+
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user == null)
         {
             return Result.Failure("User not found.");
+        }
+
+        var canManage = await CanManageAsync(user);
+        if (canManage.IsFailure)
+        {
+            return canManage;
         }
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -292,6 +354,10 @@ public class UserService : IUserService
         }
 
         await _userManager.UpdateSecurityStampAsync(user);
+        if ((await _userManager.GetClaimsAsync(user)).All(c => c.Type != AccountClaims.MustChangePassword))
+        {
+            await _userManager.AddClaimAsync(user, new Claim(AccountClaims.MustChangePassword, "true"));
+        }
 
         if (_auditWriter != null)
         {
@@ -301,6 +367,40 @@ public class UserService : IUserService
                 EntityId: user.Id.ToString(),
                 OldValues: null,
                 NewValues: JsonSerializer.Serialize(new { Status = "PasswordResetSuccessfully" })
+            ), cancellationToken);
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result> ResetTwoFactorAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (id == _currentUser?.UserId)
+        {
+            return Result.Failure("Use Two-factor sign-in in your profile menu for your own account.");
+        }
+
+        var user = await _userManager.FindByIdAsync(id.ToString());
+        if (user == null)
+        {
+            return Result.Failure("User not found.");
+        }
+
+        var canManage = await CanManageAsync(user);
+        if (canManage.IsFailure)
+        {
+            return canManage;
+        }
+
+        await _userManager.SetTwoFactorEnabledAsync(user, false);
+        await _userManager.ResetAuthenticatorKeyAsync(user);
+
+        if (_auditWriter != null)
+        {
+            await _auditWriter.WriteAsync(new AuditLogEntry(
+                Action: "TWO_FACTOR_RESET",
+                EntityName: "User",
+                EntityId: user.Id.ToString()
             ), cancellationToken);
         }
 

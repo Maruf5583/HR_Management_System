@@ -45,7 +45,7 @@
                     <label asp-for="Password" class="form-label">Initial Password <span class="text-danger">*</span></label>
                     <div class="input-group">
                         <span class="input-group-text bg-white text-muted"><i class="bi bi-lock"></i></span>
-                        <input asp-for="Password" class="form-control" placeholder="Minimum 6 characters" />
+                        <input asp-for="Password" class="form-control" placeholder="@PasswordRules.Hint" />
                     </div>
                     <span asp-validation-for="Password" class="text-danger small mt-1 d-block"></span>
                     <small class="text-muted" style="font-size: 0.76rem;">User can change their password anytime after signing in.</small>

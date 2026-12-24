@@ -1,4 +1,6 @@
 using Hrms.Attendance.Application.Abstractions;
+using Hrms.Attendance.Application.Services;
+using Hrms.Calendar.Contracts;
 using Hrms.Attendance.Domain.Entities;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
@@ -18,15 +20,18 @@ public class StartBreakHandler : IStartBreakHandler
     private readonly IAttendanceDbContext _context;
     private readonly IClock _clock;
 
-    public StartBreakHandler(IAttendanceDbContext context, IClock clock)
+    private readonly ICalendarQuery _calendarQuery;
+
+    public StartBreakHandler(IAttendanceDbContext context, IClock clock, ICalendarQuery calendarQuery)
     {
         _context = context;
         _clock = clock;
+        _calendarQuery = calendarQuery;
     }
 
     public async Task<Result> HandleAsync(StartBreakCommand command, CancellationToken cancellationToken = default)
     {
-        var today = _clock.TodayLocal;
+        var today = await ActiveWorkDate.ResolveAsync(_context, _calendarQuery, _clock, command.EmployeeId, cancellationToken);
         var day = await _context.AttendanceDays
             .FirstOrDefaultAsync(a => a.EmployeeId == command.EmployeeId && a.WorkDate == today, cancellationToken);
 
@@ -57,7 +62,15 @@ public class StartBreakHandler : IStartBreakHandler
         };
 
         _context.AttendanceBreaks.Add(newBreak);
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Unique index on open breaks: a double submit cannot open a second one.
+            return Result.Failure(Error.Conflict("You already have an active break in progress."));
+        }
 
         return Result.Success();
     }

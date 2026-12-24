@@ -3,6 +3,7 @@ using Hrms.Attendance.Application.Queries.GetAttendanceRequests;
 using Hrms.Attendance.Application.Queries.GetEmployeeAttendance;
 using Hrms.Attendance.Application.Queries.GetMyAttendanceSession;
 using Hrms.Attendance.Domain.Enums;
+using Hrms.Settings.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Constants;
 using Hrms.Web.Areas.Attendance.Models;
@@ -27,7 +28,10 @@ public class MyAttendanceController : Controller
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ISettingsReader _settingsReader;
+
     public MyAttendanceController(
+        ISettingsReader settingsReader,
         IGetEmployeeAttendanceHandler employeeAttendanceHandler,
         IGetMyAttendanceSessionHandler myAttendanceSessionHandler,
         IGetAttendanceRequestsHandler attendanceRequestsHandler,
@@ -40,6 +44,7 @@ public class MyAttendanceController : Controller
         ICurrentUser currentUser,
         IClock clock)
     {
+        _settingsReader = settingsReader;
         _employeeAttendanceHandler = employeeAttendanceHandler;
         _myAttendanceSessionHandler = myAttendanceSessionHandler;
         _attendanceRequestsHandler = attendanceRequestsHandler;
@@ -128,6 +133,9 @@ public class MyAttendanceController : Controller
             MyRequests = requests,
             TotalLoggedHours = totalLoggedHours,
             TotalOvertimeHours = totalOvertimeHours,
+            StandardShiftMinutes = standardShiftMins,
+            HalfDayHours = await _settingsReader.GetDecimalAsync(SettingKeys.AttendanceHalfDayHours),
+            TimeZoneId = await _settingsReader.GetStringAsync(SettingKeys.CompanyTimezone) ?? "Asia/Dhaka",
             WorkingDaysCount = workingDays,
             ScorePercent = scorePercent
         };

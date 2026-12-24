@@ -58,7 +58,7 @@
                                     @foreach (var cat in Enum.GetValues<AssetCategory>())
                                     {
                                         <li>
-                                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center justify-content-between" href="javascript:void(0)" onclick="selectFormDropdown('assetCategoryInput', 'assetCategoryLabel', '@cat', '@cat', 'assetCategoryDropdownBtn')">
+                                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center justify-content-between" href="javascript:void(0)" onclick="selectFormDropdown('assetCategoryInput', 'assetCategoryLabel', '@Js(cat)', '@Js(cat)', 'assetCategoryDropdownBtn')">
                                                 <span>@cat</span>
                                                 @if (Model.Category == cat)
                                                 {

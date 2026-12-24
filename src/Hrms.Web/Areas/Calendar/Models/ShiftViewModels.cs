@@ -32,7 +32,7 @@ public class ShiftCreateViewModel
     public int BreakMinutes { get; set; } = 60;
 
     [Required(ErrorMessage = "Effective from date is required")]
-    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly EffectiveFrom { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today;
 }
 
 public class ShiftEditViewModel
@@ -64,7 +64,7 @@ public class ShiftVersionCreateViewModel
     public int BreakMinutes { get; set; } = 60;
 
     [Required(ErrorMessage = "Effective from date is required")]
-    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly EffectiveFrom { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today;
 }
 
 public class ShiftDetailsViewModel

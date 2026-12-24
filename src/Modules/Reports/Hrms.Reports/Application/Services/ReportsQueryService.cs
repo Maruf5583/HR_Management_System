@@ -587,7 +587,7 @@ public class ReportsQueryService : IReportsQueryService
                 shiftName = shift.Name;
                 var shiftVersion = await _context.ShiftVersions
                     .AsNoTracking()
-                    .Where(v => v.ShiftId == shift.ShiftId && (v.EffectiveTo == null || v.EffectiveTo >= today))
+                    .Where(v => v.ShiftId == shift.ShiftId && v.EffectiveFrom <= today && (v.EffectiveTo == null || v.EffectiveTo >= today))
                     .OrderByDescending(v => v.EffectiveFrom)
                     .FirstOrDefaultAsync(cancellationToken);
 
@@ -749,15 +749,23 @@ public class ReportsQueryService : IReportsQueryService
         );
 
         // 5. Leave Entitlement & Summary (Donut Chart)
+        // The leave year starts on the leave.year_start setting ("MM-dd"), not necessarily 1 January.
+        var yearStart = (await _settingsReader.GetStringAsync(SettingKeys.LeaveYearStart, cancellationToken) ?? "01-01").Split('-');
+        var (startMonth, startDay) = yearStart.Length == 2 && int.TryParse(yearStart[0], out var m) && int.TryParse(yearStart[1], out var startD)
+            ? (m, startD)
+            : (1, 1);
+        var leaveYear = today >= new DateOnly(today.Year, startMonth, startDay) ? today.Year : today.Year - 1;
+
         var balances = await (from b in _context.LeaveBalances.AsNoTracking()
                               join t in _context.LeaveTypes.AsNoTracking() on b.LeaveTypeId equals t.LeaveTypeId
-                              where b.EmployeeId == employeeId && b.Year == today.Year
-                              select new { t.Name, t.Code, b.Entitled, b.Used, b.Remaining })
+                              where b.EmployeeId == employeeId && b.Year == leaveYear
+                              select new { t.Name, t.Code, t.IsPaid, b.Entitled, b.Used, b.Remaining })
                               .ToListAsync(cancellationToken);
 
-        decimal totalEntitled = balances.Sum(b => b.Entitled);
-        decimal totalUsed = balances.Sum(b => b.Used);
-        decimal totalRemaining = balances.Sum(b => b.Remaining);
+        // Totals cover paid leave only; unpaid types are listed but are not an entitlement.
+        decimal totalEntitled = balances.Where(b => b.IsPaid).Sum(b => b.Entitled);
+        decimal totalUsed = balances.Where(b => b.IsPaid).Sum(b => b.Used);
+        decimal totalRemaining = balances.Where(b => b.IsPaid).Sum(b => b.Remaining);
         int remainingPct = totalEntitled > 0 ? (int)Math.Round((totalRemaining / totalEntitled) * 100) : 100;
 
         var colorClasses = new[] { "text-primary", "text-success", "text-warning", "text-info", "text-danger" };
@@ -819,58 +827,33 @@ public class ReportsQueryService : IReportsQueryService
         foreach (var p in peers)
         {
             var att = peerTodayAttendance.FirstOrDefault(a => a.EmployeeId == p.EmployeeId);
-            var status = att?.Status;
-            string statusText = "In office";
-            string badgeClass = "badge-soft-success";
 
-            if (status == AttendanceStatus.OnLeave)
+            // Colleagues see who is away on leave, never who was late or absent.
+            var status = att?.Status is AttendanceStatus.OnLeave or AttendanceStatus.Holiday or AttendanceStatus.Weekend
+                ? att.Status
+                : (AttendanceStatus?)null;
+            var (statusText, badgeClass) = status switch
             {
-                statusText = "On leave";
-                badgeClass = "badge-soft-primary";
-            }
-            else if (status == AttendanceStatus.Absent)
-            {
-                statusText = "Absent";
-                badgeClass = "badge-soft-danger";
-            }
-            else if (status == AttendanceStatus.Late)
-            {
-                statusText = "Late";
-                badgeClass = "badge-soft-warning";
-            }
-            else if (status == AttendanceStatus.Weekend || status == AttendanceStatus.Holiday)
-            {
-                statusText = status?.ToString() ?? "Unknown";
-                badgeClass = "badge-soft-secondary";
-            }
-            else if (status == null)
-            {
-                statusText = isWeekend ? "Weekend" : (holidayToday != null ? "Holiday" : "Not yet in");
-                badgeClass = "badge-soft-secondary";
-            }
+                AttendanceStatus.OnLeave => ("On leave", "badge-soft-primary"),
+                AttendanceStatus.Holiday => ("Holiday", "badge-soft-secondary"),
+                AttendanceStatus.Weekend => ("Weekend", "badge-soft-secondary"),
+                _ => holidayToday != null ? ("Holiday", "badge-soft-secondary")
+                    : isWeekend ? ("Weekend", "badge-soft-secondary")
+                    : ("Scheduled", "badge-soft-secondary")
+            };
 
             var weeklyCodes = new Dictionary<int, string>();
             for (int dayIdx = 0; dayIdx < 5; dayIdx++)
             {
                 var dayDate = weekMonday.AddDays(dayIdx);
                 var dayAtt = peerWeekAttendance.FirstOrDefault(a => a.EmployeeId == p.EmployeeId && a.WorkDate == dayDate);
-                if (dayAtt != null)
+                weeklyCodes[dayIdx] = dayAtt?.Status switch
                 {
-                    weeklyCodes[dayIdx] = dayAtt.Status switch
-                    {
-                        AttendanceStatus.Present => "P",
-                        AttendanceStatus.Late => "P",
-                        AttendanceStatus.OnLeave => "L",
-                        AttendanceStatus.Absent => "A",
-                        AttendanceStatus.Weekend => "W",
-                        AttendanceStatus.Holiday => "H",
-                        _ => "-"
-                    };
-                }
-                else
-                {
-                    weeklyCodes[dayIdx] = dayDate > today ? "-" : "P";
-                }
+                    AttendanceStatus.OnLeave => "L",
+                    AttendanceStatus.Weekend => "W",
+                    AttendanceStatus.Holiday => "H",
+                    _ => "-"
+                };
             }
 
             teamList.Add(new EmployeeTeamMemberDto(

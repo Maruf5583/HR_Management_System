@@ -55,7 +55,7 @@ public class AuditWriter : IAuditWriter
             EntityId = entry.EntityId?.Trim(),
             OldValues = sanitizedOld,
             NewValues = sanitizedNew,
-            IpAddress = entry.IpAddress?.Trim(),
+            IpAddress = entry.IpAddress?.Trim() ?? _currentUser.IpAddress,
             CreatedAtUtc = createdAt
         };
 

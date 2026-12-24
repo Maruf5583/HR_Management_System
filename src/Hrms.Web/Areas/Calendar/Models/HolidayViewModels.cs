@@ -34,7 +34,7 @@ public class HolidayFormViewModel
     public string Name { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Holiday date is required")]
-    public DateOnly HolidayDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly HolidayDate { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today;
 
     [Required(ErrorMessage = "Holiday type is required")]
     public HolidayType Type { get; set; } = HolidayType.Government;
@@ -47,10 +47,10 @@ public class MultiDayHolidayFormViewModel
     public string Name { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Start date is required")]
-    public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly StartDate { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today;
 
     [Required(ErrorMessage = "End date is required")]
-    public DateOnly EndDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+    public DateOnly EndDate { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today.AddDays(1);
 
     [Required(ErrorMessage = "Holiday type is required")]
     public HolidayType Type { get; set; } = HolidayType.Government;

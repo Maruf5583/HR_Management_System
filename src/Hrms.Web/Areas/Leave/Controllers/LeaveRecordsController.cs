@@ -90,8 +90,8 @@ public class LeaveRecordsController : Controller
         await PopulateDropdownsAsync();
         return View(new CreateDirectLeaveViewModel
         {
-            StartDate = DateOnly.FromDateTime(DateTime.Today),
-            EndDate = DateOnly.FromDateTime(DateTime.Today)
+            StartDate = Hrms.Web.Infrastructure.SystemClock.Today,
+            EndDate = Hrms.Web.Infrastructure.SystemClock.Today
         });
     }
 

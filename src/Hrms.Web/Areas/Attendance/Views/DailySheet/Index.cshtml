@@ -4,7 +4,7 @@
     ViewData["Subtitle"] = "Record and review daily check-ins, check-outs, and calculated attendance";
     var prevDate = Model.WorkDate.AddDays(-1);
     var nextDate = Model.WorkDate.AddDays(1);
-    var today = DateOnly.FromDateTime(DateTime.Today);
+    var today = Hrms.Web.Infrastructure.SystemClock.Today;
 }
 
 <!-- Action Bar (Right-Aligned, Clean Text Only, No Redundant Headings) -->
@@ -157,8 +157,13 @@
                                 <tr class="daily-sheet-row @(item.IsReadonly ? "table-light" : "")" data-emp="@item.FullName.ToLowerInvariant() @item.EmployeeCode.ToLowerInvariant() @(item.ShiftName?.ToLowerInvariant() ?? "")" data-status="@item.Status">
                                     <td class="ps-4 py-3">
                                         <input type="hidden" name="Items[@i].EmployeeId" value="@item.EmployeeId" />
+                                        <input type="hidden" name="Items[@i].RowVersion" value="@item.RowVersionBase64" />
                                         <div class="fw-semibold text-dark">@item.FullName</div>
                                         <small class="text-muted">@item.EmployeeCode</small>
+                                        @if (item.IsOwnRow)
+                                        {
+                                            <small class="d-block text-muted">Your own row - an Admin must change it</small>
+                                        }
                                     </td>
                                     <td>
                                         @if (!string.IsNullOrEmpty(item.ShiftName))
@@ -188,7 +193,7 @@
                                             <input type="time" name="Items[@i].CheckInTime"
                                                    class="form-control form-control-sm bg-light"
                                                    value="@(item.CheckInTime?.ToString("HH:mm"))"
-                                                   @(Model.CanManage ? "" : "disabled") />
+                                                   @(Model.CanManage && !item.IsOwnRow ? "" : "disabled") />
                                         }
                                     </td>
                                     <td>
@@ -201,7 +206,7 @@
                                             <input type="time" name="Items[@i].CheckOutTime"
                                                    class="form-control form-control-sm bg-light"
                                                    value="@(item.CheckOutTime?.ToString("HH:mm"))"
-                                                   @(Model.CanManage ? "" : "disabled") />
+                                                   @(Model.CanManage && !item.IsOwnRow ? "" : "disabled") />
                                         }
                                     </td>
                                     <td class="text-center">
@@ -238,15 +243,15 @@
                                                    placeholder="Optional note"
                                                    value="@item.Note"
                                                    maxlength="500"
-                                                   @(Model.CanManage ? "" : "disabled") />
+                                                   @(Model.CanManage && !item.IsOwnRow ? "" : "disabled") />
                                         }
                                     </td>
                                     <td class="pe-4 text-end">
-                                        @if (item.AttendanceDayId.HasValue && Model.CanManage && !item.IsReadonly)
+                                        @if (item.AttendanceDayId.HasValue && Model.CanManage && !item.IsReadonly && !item.IsOwnRow)
                                         {
                                             <button type="button" class="btn btn-sm btn-light border text-secondary px-2.5 py-1.5 rounded-3 shadow-xs"
                                                     title="Edit Record with Note"
-                                                    onclick="openEditModal('@item.AttendanceDayId.Value', '@item.FullName', '@item.EmployeeCode', '@(item.CheckInTime?.ToString("HH:mm"))', '@(item.CheckOutTime?.ToString("HH:mm"))', '@item.Note', '@item.RowVersionBase64')">
+                                                    onclick="openEditModal('@Js(item.AttendanceDayId.Value)', '@Js(item.FullName)', '@Js(item.EmployeeCode)', '@Js(item.CheckInTime?.ToString("HH:mm"))', '@Js(item.CheckOutTime?.ToString("HH:mm"))', '@Js(item.Note)', '@Js(item.RowVersionBase64)')">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
                                         }

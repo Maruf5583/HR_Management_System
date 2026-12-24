@@ -52,7 +52,7 @@ public class EmployeeFormViewModel
     public string? NidNumber { get; set; }
 
     [Required(ErrorMessage = "Join date is required.")]
-    public DateOnly JoinDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public DateOnly JoinDate { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today;
 
     [Required(ErrorMessage = "Employment type is required.")]
     public EmploymentType EmploymentType { get; set; } = EmploymentType.Permanent;
@@ -80,7 +80,7 @@ public class EmployeeFormViewModel
     public bool CreateUserAccount { get; set; } = true;
 
     [DataType(DataType.Password)]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters long.")]
+    [StringLength(100, MinimumLength = 10, ErrorMessage = "Password must be at least 10 characters long.")]
     public string? Password { get; set; }
 
     [DataType(DataType.Password)]

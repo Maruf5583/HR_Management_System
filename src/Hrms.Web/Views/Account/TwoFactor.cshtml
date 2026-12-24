@@ -1,0 +1,48 @@
+@model Hrms.Web.Models.TwoFactorViewModel
+@{
+    ViewData["Title"] = "Two-factor authentication";
+}
+
+<div class="card border-0 shadow-sm p-4" style="max-width: 640px;">
+    @if (Model.RecoveryCodes.Count > 0)
+    {
+        <div class="alert alert-warning">
+            <strong>Save these recovery codes now.</strong> Each works once if you lose your phone. They are not shown again.
+            <ul class="list-unstyled font-monospace mt-2 mb-0">
+                @foreach (var code in Model.RecoveryCodes)
+                {
+                    <li>@code</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (Model.IsEnabled)
+    {
+        <p><span class="badge bg-success">Enabled</span> Signing in asks for a code from your authenticator app.</p>
+        <form asp-action="DisableTwoFactor" method="post" class="mt-2">
+            <label for="password" class="form-label small fw-semibold">Current password</label>
+            <input type="password" name="password" id="password" class="form-control mb-3" autocomplete="current-password" required />
+            <button type="submit" class="btn btn-outline-danger">Turn off two-factor authentication</button>
+        </form>
+    }
+    else
+    {
+        <p class="text-muted">Protect your account with a code from Google Authenticator, Microsoft Authenticator or a similar app.</p>
+        <ol class="small">
+            <li>In the app choose <em>Add account</em>, then <em>Enter a setup key</em>.</li>
+            <li>
+                Type this key (time-based):
+                <div class="font-monospace fs-5 my-2 user-select-all">@Model.SharedKey</div>
+                <a href="@Model.AuthenticatorUri">Open in an authenticator app on this device</a>
+            </li>
+            <li>Enter the 6-digit code the app shows.</li>
+        </ol>
+        <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+        <form asp-action="EnableTwoFactor" method="post">
+            <label for="code" class="form-label small fw-semibold">Code</label>
+            <input type="text" name="code" id="code" class="form-control mb-3" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required />
+            <button type="submit" class="btn btn-primary">Turn on</button>
+        </form>
+    }
+</div>

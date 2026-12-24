@@ -1,0 +1,56 @@
+@model PayslipDto
+@inject Hrms.Settings.Contracts.ISettingsReader Settings
+@{
+    Layout = null;
+    var company = await Settings.GetStringAsync(Hrms.Settings.Contracts.SettingKeys.CompanyName);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Payslip @Model.Month.ToString("MMMM yyyy") - @Model.EmployeeCode</title>
+    <style>
+        body { font-family: system-ui, "Segoe UI", sans-serif; color: #1d2939; margin: 2rem auto; max-width: 720px; padding: 0 1rem; }
+        h1 { font-size: 1.3rem; margin: 0; }
+        .muted { color: #667085; font-size: .9rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1.25rem; }
+        th, td { border: 1px solid #d0d5dd; padding: .5rem .75rem; text-align: left; font-size: .92rem; }
+        td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+        tr.total td, tr.total th { font-weight: 700; background: #f2f4f7; }
+        .draft { color: #b42318; font-weight: 700; }
+        button { margin-top: 1.5rem; padding: .5rem 1.25rem; cursor: pointer; }
+        @@media print { button { display: none; } body { margin: 0 auto; } }
+    </style>
+</head>
+<body>
+    <h1>@company</h1>
+    <div class="muted">Payslip for @Model.Month.ToString("MMMM yyyy")</div>
+    @if (Model.Status == PayslipStatus.Draft)
+    {
+        <div class="draft">DRAFT - not published</div>
+    }
+
+    <table>
+        <tr><th>Employee</th><td>@Model.EmployeeName</td></tr>
+        <tr><th>Employee code</th><td>@Model.EmployeeCode</td></tr>
+        <tr><th>Working days</th><td>@Model.WorkingDays</td></tr>
+        <tr><th>Present days</th><td>@Model.PresentDays.ToString("0.#")</td></tr>
+        <tr><th>Unpaid leave days</th><td>@Model.UnpaidLeaveDays.ToString("0.#")</td></tr>
+        <tr><th>Absent days</th><td>@Model.AbsentDays</td></tr>
+        @if (Model.PublishedAtUtc.HasValue)
+        {
+            <tr><th>Published</th><td>@Model.PublishedAtUtc.Value.ToCompanyTime().ToString("dd MMM yyyy")</td></tr>
+        }
+    </table>
+
+    <table>
+        <tr><th>Base salary</th><td class="amount">@Model.BaseSalary.ToString("N2")</td></tr>
+        <tr><th>Leave and absence cut (@(Model.UnpaidLeaveDays + Model.AbsentDays) day(s) x @Model.PerDayRate.ToString("N2"), salary / @Model.PerDayDivisor)</th><td class="amount">- @Model.LeaveCut.ToString("N2")</td></tr>
+        <tr><th>Other deductions@(string.IsNullOrEmpty(Model.DeductionNote) ? "" : $": {Model.DeductionNote}")</th><td class="amount">- @Model.OtherDeductions.ToString("N2")</td></tr>
+        <tr class="total"><th>Net pay</th><td class="amount">@Model.NetPay.ToString("N2")</td></tr>
+    </table>
+
+    <button type="button" onclick="window.print()">Print or save as PDF</button>
+</body>
+</html>

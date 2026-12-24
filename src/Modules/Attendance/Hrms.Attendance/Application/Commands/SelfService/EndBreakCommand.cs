@@ -1,4 +1,6 @@
 using Hrms.Attendance.Application.Abstractions;
+using Hrms.Attendance.Application.Services;
+using Hrms.Calendar.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
@@ -17,15 +19,18 @@ public class EndBreakHandler : IEndBreakHandler
     private readonly IAttendanceDbContext _context;
     private readonly IClock _clock;
 
-    public EndBreakHandler(IAttendanceDbContext context, IClock clock)
+    private readonly ICalendarQuery _calendarQuery;
+
+    public EndBreakHandler(IAttendanceDbContext context, IClock clock, ICalendarQuery calendarQuery)
     {
         _context = context;
         _clock = clock;
+        _calendarQuery = calendarQuery;
     }
 
     public async Task<Result> HandleAsync(EndBreakCommand command, CancellationToken cancellationToken = default)
     {
-        var today = _clock.TodayLocal;
+        var today = await ActiveWorkDate.ResolveAsync(_context, _calendarQuery, _clock, command.EmployeeId, cancellationToken);
         var day = await _context.AttendanceDays
             .FirstOrDefaultAsync(a => a.EmployeeId == command.EmployeeId && a.WorkDate == today, cancellationToken);
 

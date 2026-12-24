@@ -69,7 +69,7 @@ public class GetMyLeaveSummaryHandler : IGetMyLeaveSummaryHandler
             return new MyLeaveSummaryDto(
                 HasLinkedEmployee: false,
                 EmployeeId: null,
-                CurrentLeaveYear: DateTime.UtcNow.Year,
+                CurrentLeaveYear: _clock.TodayLocal.Year,
                 Balances: Array.Empty<MyLeaveBalanceCardDto>(),
                 History: Array.Empty<MyLeaveHistoryItemDto>()
             );

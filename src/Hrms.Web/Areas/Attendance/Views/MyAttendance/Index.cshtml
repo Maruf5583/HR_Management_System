@@ -2,8 +2,8 @@
 @{
     ViewData["Title"] = "My Attendance";
     var activeTab = Model.ActiveTab;
-    var safeYear = Model.Year > 0 ? Model.Year : DateTime.Today.Year;
-    var safeMonth = (Model.Month >= 1 && Model.Month <= 12) ? Model.Month : DateTime.Today.Month;
+    var safeYear = Model.Year > 0 ? Model.Year : Hrms.Web.Infrastructure.SystemClock.Now.Year;
+    var safeMonth = (Model.Month >= 1 && Model.Month <= 12) ? Model.Month : Hrms.Web.Infrastructure.SystemClock.Now.Month;
     var currentMonthDate = new DateTime(safeYear, safeMonth, 1);
     var prevMonth = currentMonthDate.AddMonths(-1);
     var nextMonth = currentMonthDate.AddMonths(1);
@@ -369,7 +369,7 @@
                                             var firstDayOfWeek = (int)currentMonthDate.DayOfWeek;
                                             int startCol = firstDayOfWeek == 0 ? 7 : firstDayOfWeek;
                                             int currentDay = 1;
-                                            var todayUtc = DateOnly.FromDateTime(DateTime.Today);
+                                            var todayUtc = Hrms.Web.Infrastructure.SystemClock.Today;
                                         }
                                         @for (int row = 0; row < 6 && currentDay <= daysInMonth; row++)
                                         {
@@ -486,7 +486,7 @@
                                 {
                                     foreach (var day in Model.Report.Days.OrderBy(d => d.WorkDate))
                                     {
-                                        int overtimeMins = Math.Max(0, day.WorkedMinutes - 480);
+                                        int overtimeMins = Math.Max(0, day.WorkedMinutes - Model.StandardShiftMinutes);
                                         <tr>
                                             <td class="ps-4 fw-semibold text-dark">@day.WorkDate.ToString("dd MMM yyyy")</td>
                                             <td class="text-muted">@day.WorkDate.DayOfWeek.ToString()</td>
@@ -597,7 +597,7 @@
                                 @Html.AntiForgeryToken()
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold small text-muted">Work Date <span class="text-danger">*</span></label>
-                                    <input type="date" name="WorkDate" class="form-control rounded-3" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" max="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+                                    <input type="date" name="WorkDate" class="form-control rounded-3" value="@Hrms.Web.Infrastructure.SystemClock.Now.ToString("yyyy-MM-dd")" max="@Hrms.Web.Infrastructure.SystemClock.Now.ToString("yyyy-MM-dd")" required />
                                 </div>
 
                                 <div class="row g-2 mb-3">
@@ -743,11 +743,11 @@
                                 </div>
                                 <div class="d-flex justify-content-between border-bottom pb-2">
                                     <span class="text-muted small">Standard Duty</span>
-                                    <span class="fw-semibold text-dark small">8 Hours (480 minutes)</span>
+                                    <span class="fw-semibold text-dark small">@((Model.StandardShiftMinutes / 60.0).ToString("0.#")) Hours (@Model.StandardShiftMinutes minutes)</span>
                                 </div>
                                 <div class="d-flex justify-content-between">
                                     <span class="text-muted small">Time Zone</span>
-                                    <span class="fw-semibold text-dark small">Asia/Dhaka</span>
+                                    <span class="fw-semibold text-dark small">@Model.TimeZoneId</span>
                                 </div>
                             </div>
                         </div>
@@ -764,10 +764,10 @@
                         </div>
                         <div class="workspace-card-body">
                             <ul class="text-muted small d-flex flex-column gap-2 mb-0 ps-3">
-                                <li><strong>Grace Period:</strong> Arriving within 15 minutes of shift start is marked on time (Present).</li>
-                                <li><strong>Late Check-in:</strong> Clocking in after 15 minutes grace will calculate exact late minutes and mark status as Late.</li>
-                                <li><strong>Half Day:</strong> Working fewer than 4 hours will count as a Half Day.</li>
-                                <li><strong>Standard Duty:</strong> 8 hours per working day. Any net working duration beyond 8 hours is credited as overtime.</li>
+                                <li><strong>Grace Period:</strong> Arriving within @(Model.Session?.GraceMinutes ?? 15) minutes of shift start is marked on time (Present).</li>
+                                <li><strong>Late Check-in:</strong> Clocking in after the @(Model.Session?.GraceMinutes ?? 15)-minute grace will calculate exact late minutes and mark status as Late.</li>
+                                <li><strong>Half Day:</strong> Working fewer than @Model.HalfDayHours.ToString("0.#") hours will count as a Half Day.</li>
+                                <li><strong>Standard Duty:</strong> @((Model.StandardShiftMinutes / 60.0).ToString("0.#")) hours per working day. Any net working duration beyond that is credited as overtime.</li>
                                 <li><strong>Break Tracking:</strong> Use the "Start Break" and "End Break" buttons during breaks. Break durations are subtracted from total working time.</li>
                                 <li><strong>Forgotten Check-in:</strong> If you forget to clock in, submit a request under "Fix my attendance" tab for HR approval.</li>
                             </ul>
@@ -807,13 +807,13 @@
                             </thead>
                             <tbody>
                                 @{
-                                    var overtimeDays = Model.Report?.Days?.Where(d => d.WorkedMinutes > 480).OrderByDescending(d => d.WorkDate).ToList();
+                                    var overtimeDays = Model.Report?.Days?.Where(d => d.WorkedMinutes > Model.StandardShiftMinutes).OrderByDescending(d => d.WorkDate).ToList();
                                 }
                                 @if (overtimeDays != null && overtimeDays.Count > 0)
                                 {
                                     foreach (var d in overtimeDays)
                                     {
-                                        int extraMins = d.WorkedMinutes - 480;
+                                        int extraMins = d.WorkedMinutes - Model.StandardShiftMinutes;
                                         <tr>
                                             <td class="ps-4 fw-semibold text-dark">@d.WorkDate.ToString("dd MMM yyyy")</td>
                                             <td class="text-muted">@d.WorkDate.DayOfWeek.ToString()</td>

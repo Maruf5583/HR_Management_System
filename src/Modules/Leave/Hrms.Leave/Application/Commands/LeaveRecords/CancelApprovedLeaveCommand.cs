@@ -5,6 +5,7 @@ using Hrms.Leave.Domain.Enums;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.LeaveRecords;
 
@@ -25,7 +26,10 @@ public class CancelApprovedLeaveHandler : ICancelApprovedLeaveHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<CancelApprovedLeaveHandler> _logger;
+
     public CancelApprovedLeaveHandler(
+        ILogger<CancelApprovedLeaveHandler> logger,
         ILeaveDbContext context,
         ILeaveRecordRepository recordRepository,
         ILeaveBalanceRepository balanceRepository,
@@ -34,6 +38,7 @@ public class CancelApprovedLeaveHandler : ICancelApprovedLeaveHandler
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _recordRepository = recordRepository;
         _balanceRepository = balanceRepository;
@@ -62,6 +67,11 @@ public class CancelApprovedLeaveHandler : ICancelApprovedLeaveHandler
                 if (record.Status != LeaveRecordStatus.Approved)
                 {
                     return Result.Failure($"Only approved leave records can be cancelled here. Current status is '{record.Status}'.");
+                }
+
+                if (_currentUser.IsActingOnSelf(record.EmployeeId))
+                {
+                    return Result.Failure(CurrentUserExtensions.SelfApprovalMessage);
                 }
 
                 var nowUtc = _clock.UtcNow;
@@ -103,7 +113,8 @@ public class CancelApprovedLeaveHandler : ICancelApprovedLeaveHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result.Failure($"Failed to cancel approved leave: {ex.Message}");
+                _logger.LogError(ex, "Failed to cancel approved leave");
+                return Result.Failure("Failed to cancel approved leave. Please try again.");
             }
         });
     }

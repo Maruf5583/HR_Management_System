@@ -14,6 +14,20 @@ public class AttendanceQueryService : IAttendanceQuery
         _context = context;
     }
 
+    public async Task<IReadOnlyCollection<DateOnly>> GetRecordedDatesAsync(
+        Guid employeeId,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default)
+    {
+        var dates = await _context.AttendanceDays
+            .AsNoTracking()
+            .Where(a => a.EmployeeId == employeeId && a.WorkDate >= startDate && a.WorkDate <= endDate)
+            .Select(a => a.WorkDate)
+            .ToListAsync(cancellationToken);
+        return dates.ToHashSet();
+    }
+
     public async Task<AttendanceMonthSummaryDto> GetMonthlySummaryAsync(
         Guid employeeId,
         DateOnly monthStart,

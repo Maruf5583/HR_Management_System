@@ -20,7 +20,7 @@
                     <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">Inactive</span>
                 }
             </div>
-            <p class="text-muted small mb-0">Created on @Model.Details.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm UTC")</p>
+            <p class="text-muted small mb-0">Created on @Model.Details.CreatedAtUtc.ToCompanyTime().ToString("yyyy-MM-dd HH:mm")</p>
         </div>
     </div>
     <div class="d-flex gap-2">

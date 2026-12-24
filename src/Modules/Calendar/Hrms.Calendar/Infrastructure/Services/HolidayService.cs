@@ -2,6 +2,7 @@ using FluentValidation;
 using Hrms.Calendar.Application.Abstractions;
 using Hrms.Calendar.Application.Models;
 using Hrms.Calendar.Application.Services;
+using Hrms.Calendar.Contracts;
 using Hrms.Calendar.Domain.Entities;
 using Hrms.Calendar.Domain.Enums;
 using Hrms.Shared.Abstractions;
@@ -17,13 +18,17 @@ public class HolidayService : IHolidayService
     private readonly IValidator<CreateHolidayCommand> _createValidator;
     private readonly IValidator<CreateMultiDayHolidayCommand> _multiDayValidator;
 
+    private readonly IEnumerable<ICalendarChangeListener> _listeners;
+
     public HolidayService(
+        IEnumerable<ICalendarChangeListener> listeners,
         IHolidayRepository holidayRepository,
         IClock clock,
         ICurrentUser currentUser,
         IValidator<CreateHolidayCommand> createValidator,
         IValidator<CreateMultiDayHolidayCommand> multiDayValidator)
     {
+        _listeners = listeners;
         _holidayRepository = holidayRepository;
         _clock = clock;
         _currentUser = currentUser;
@@ -98,6 +103,7 @@ public class HolidayService : IHolidayService
 
         await _holidayRepository.AddAsync(holiday, cancellationToken);
         await _holidayRepository.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(new[] { holiday.HolidayDate }, cancellationToken);
 
         return Result<Guid>.Success(holiday.HolidayId);
     }
@@ -137,6 +143,7 @@ public class HolidayService : IHolidayService
 
         await _holidayRepository.AddRangeAsync(holidays, cancellationToken);
         await _holidayRepository.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(holidays.Select(h => h.HolidayDate), cancellationToken);
 
         IReadOnlyList<Guid> ids = holidays.Select(h => h.HolidayId).ToList();
         return Result<IReadOnlyList<Guid>>.Success(ids);
@@ -159,6 +166,12 @@ public class HolidayService : IHolidayService
             }
         }
 
+        var oldDate = holiday.HolidayDate;
+        if (oldDate != command.HolidayDate && (oldDate < _clock.TodayLocal || command.HolidayDate < _clock.TodayLocal))
+        {
+            return Result.Failure(Error.Validation("A past holiday cannot be moved, and a holiday cannot be moved into the past."));
+        }
+
         holiday.Name = command.Name.Trim();
         holiday.HolidayDate = command.HolidayDate;
         holiday.Type = command.Type;
@@ -166,6 +179,10 @@ public class HolidayService : IHolidayService
         holiday.UpdatedByUserId = _currentUser.UserId;
 
         await _holidayRepository.SaveChangesAsync(cancellationToken);
+        if (oldDate != command.HolidayDate)
+        {
+            await NotifyAsync(new[] { oldDate, command.HolidayDate }, cancellationToken);
+        }
         return Result.Success();
     }
 
@@ -177,8 +194,14 @@ public class HolidayService : IHolidayService
             return Result.Failure(Error.NotFound("Holiday not found."));
         }
 
+        if (holiday.HolidayDate < _clock.TodayLocal)
+        {
+            return Result.Failure(Error.Validation("A past holiday cannot be deleted."));
+        }
+
         await _holidayRepository.DeleteAsync(holiday, cancellationToken);
         await _holidayRepository.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(new[] { holiday.HolidayDate }, cancellationToken);
 
         return Result.Success();
     }
@@ -206,9 +229,24 @@ public class HolidayService : IHolidayService
             return Result<int>.Failure(Error.NotFound("None of the selected holidays were found."));
         }
 
+        if (toDelete.Any(h => h.HolidayDate < _clock.TodayLocal))
+        {
+            return Result<int>.Failure(Error.Validation("Past holidays cannot be deleted. Select only upcoming holidays."));
+        }
+
         await _holidayRepository.DeleteRangeAsync(toDelete, cancellationToken);
         await _holidayRepository.SaveChangesAsync(cancellationToken);
+        await NotifyAsync(toDelete.Select(h => h.HolidayDate), cancellationToken);
 
         return Result<int>.Success(toDelete.Count);
+    }
+
+    private async Task NotifyAsync(IEnumerable<DateOnly> dates, CancellationToken cancellationToken)
+    {
+        var upcoming = dates.Where(d => d >= _clock.TodayLocal).Distinct().ToList();
+        foreach (var listener in _listeners)
+        {
+            await listener.DatesChangedAsync(upcoming, cancellationToken);
+        }
     }
 }

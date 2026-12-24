@@ -6,7 +6,11 @@
 }
 
 <!-- Action Bar (Right-Aligned, Clean Text Only, No Redundant Headings) -->
-<div class="d-flex justify-content-end mb-3">
+<div class="d-flex justify-content-end gap-2 mb-3">
+    <a asp-action="Export" asp-route-year="@Model.Year" asp-route-month="@Model.Month" asp-route-search="@Model.SearchTerm" class="btn btn-light border px-3 fw-semibold rounded-3 d-inline-flex align-items-center gap-1.5" style="height: 40px; font-size: 0.875rem;">
+        <i class="bi bi-file-earmark-excel"></i>
+        <span>Export</span>
+    </a>
     <a asp-controller="DailySheet" asp-action="Index" class="btn btn-primary px-3 fw-semibold rounded-3 shadow-xs d-inline-flex align-items-center gap-1.5" style="height: 40px; font-size: 0.875rem;">
         <i class="bi bi-calendar-check"></i>
         <span>Daily sheet</span>
@@ -80,7 +84,7 @@
                         @for (int day = 1; day <= Model.DaysInMonth; day++)
                         {
                             var curDate = new DateTime(Model.Year, Model.Month, day);
-                            var isWk = curDate.DayOfWeek == DayOfWeek.Friday || curDate.DayOfWeek == DayOfWeek.Saturday;
+                            var isWk = Model.NonWorkingDays.Contains(day);
                             <th class="py-2 px-1 @(isWk ? "text-danger" : "")" style="min-width: 32px; font-size: 0.75rem;">
                                 <div>@day</div>
                                 <div style="font-size: 0.65rem;" class="text-muted">@curDate.ToString("ddd")[..1]</div>

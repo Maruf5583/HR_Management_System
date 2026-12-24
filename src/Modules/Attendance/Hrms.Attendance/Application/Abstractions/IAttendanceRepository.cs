@@ -10,5 +10,6 @@ public interface IAttendanceRepository
     Task AddAsync(AttendanceDay attendanceDay, CancellationToken cancellationToken = default);
     Task AddRangeAsync(IEnumerable<AttendanceDay> attendanceDays, CancellationToken cancellationToken = default);
     Task UpdateAsync(AttendanceDay attendanceDay, CancellationToken cancellationToken = default);
+    void Remove(AttendanceDay attendanceDay);
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

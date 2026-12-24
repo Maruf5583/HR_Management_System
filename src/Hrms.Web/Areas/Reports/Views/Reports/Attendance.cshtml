@@ -31,6 +31,17 @@
        class="btn btn-sm btn-success px-3 py-2 fw-semibold rounded-3 shadow-xs">
         Export to Excel
     </a>
+    @{
+        var companyToday = Hrms.Web.Infrastructure.SystemClock.Today;
+        var todayText = companyToday.ToString("yyyy-MM-dd");
+        var monthStartText = new DateOnly(companyToday.Year, companyToday.Month, 1).ToString("yyyy-MM-dd");
+    }
+    <a asp-action="ExportAttendance" asp-route-fromDate="@todayText" asp-route-toDate="@todayText" class="btn btn-sm btn-light border px-3 py-2 fw-semibold rounded-3 text-secondary shadow-xs">
+        Today's report
+    </a>
+    <a asp-action="ExportAttendance" asp-route-fromDate="@monthStartText" asp-route-toDate="@todayText" asp-route-status="Late" class="btn btn-sm btn-light border px-3 py-2 fw-semibold rounded-3 text-secondary shadow-xs">
+        Late report (this month)
+    </a>
     <a asp-action="Index" class="btn btn-sm btn-light border px-3 py-2 fw-semibold rounded-3 text-secondary shadow-xs">
         Reports Hub
     </a>
@@ -81,7 +92,7 @@
                                     {
                                         var isSel = Model.Filter.DepartmentId.HasValue && Model.Filter.DepartmentId.Value.ToString() == dept.Value;
                                         <li>
-                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterAttDeptId', '@dept.Value', '@dept.Text', 'attDeptBtnText')">
+                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterAttDeptId', '@Js(dept.Value)', '@Js(dept.Text)', 'attDeptBtnText')">
                                                 <span>@dept.Text</span>
                                                 @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                             </a>
@@ -123,7 +134,7 @@
                                     {
                                         var isSel = Model.Filter.EmployeeId.HasValue && Model.Filter.EmployeeId.Value.ToString() == emp.Value;
                                         <li>
-                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterAttEmpId', '@emp.Value', '@emp.Text', 'attEmpBtnText')">
+                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterAttEmpId', '@Js(emp.Value)', '@Js(emp.Text)', 'attEmpBtnText')">
                                                 <span>@emp.Text</span>
                                                 @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                             </a>
@@ -161,7 +172,7 @@
                             {
                                 var isSel = Model.Filter.Status == st;
                                 <li>
-                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterAttStatusId', '@st', '@st', 'attStatusBtnText')">
+                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterAttStatusId', '@Js(st)', '@Js(st)', 'attStatusBtnText')">
                                         <span>@st</span>
                                         @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                     </a>

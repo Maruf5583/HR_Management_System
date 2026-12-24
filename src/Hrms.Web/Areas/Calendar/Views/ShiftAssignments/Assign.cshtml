@@ -239,7 +239,7 @@
                 ? '-- Select Employee from ' + selectedDeptName.split('(')[0].trim() + ' --'
                 : '-- Select Matching Employee (' + allEmployees.length + ' Total) --';
 
-            empSelect.innerHTML = '<option value="">' + promptText + '</option>';
+            empSelect.replaceChildren(new Option(promptText, ''));
 
             var matchCount = 0;
             var matchSelected = false;

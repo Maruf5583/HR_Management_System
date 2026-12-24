@@ -1,0 +1,159 @@
+@model Hrms.Web.Areas.Payroll.Controllers.PayrollMonthViewModel
+@{
+    ViewData["Title"] = "Payroll";
+    ViewData["Subtitle"] = Model.Month.ToString("MMMM yyyy");
+    var drafts = Model.Payslips.Count(p => p.Status == PayslipStatus.Draft);
+    var canGenerate = CurrentUser.HasPermission(Permissions.Payroll.Generate);
+    var year = Model.Month.Year;
+    var month = Model.Month.Month;
+}
+
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+    <form method="get" asp-action="Index" class="d-flex align-items-end gap-2">
+        <div>
+            <label class="form-label small text-muted mb-1" for="payMonth">Month</label>
+            <select name="month" id="payMonth" class="form-select">
+                @for (var m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(m == month)">@(new DateTime(2000, m, 1).ToString("MMMM"))</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label small text-muted mb-1" for="payYear">Year</label>
+            <input type="number" name="year" id="payYear" class="form-control" value="@year" min="2000" max="2100" />
+        </div>
+        <button type="submit" class="btn btn-light border">Show</button>
+    </form>
+
+    <div class="d-flex flex-wrap gap-2">
+        @if (canGenerate && Model.Payslips.Count == 0)
+        {
+            <form asp-action="Generate" method="post">
+                <input type="hidden" name="year" value="@year" />
+                <input type="hidden" name="month" value="@month" />
+                <button type="submit" class="btn btn-primary"><i class="bi bi-calculator me-1"></i>Generate payroll</button>
+            </form>
+        }
+        @if (canGenerate && Model.Payslips.Count > 0)
+        {
+            <form asp-action="Recalculate" method="post">
+                <input type="hidden" name="year" value="@year" />
+                <input type="hidden" name="month" value="@month" />
+                <button type="submit" class="btn btn-light border"><i class="bi bi-arrow-repeat me-1"></i>Recalculate drafts</button>
+            </form>
+        }
+        @if (CurrentUser.HasPermission(Permissions.Payroll.Publish) && drafts > 0)
+        {
+            <form asp-action="Publish" method="post"
+                  data-confirm="Publish @drafts payslip(s)? Employees will see them and they can no longer be changed."
+                  data-confirm-title="Publish payroll" data-confirm-btn="Publish">
+                <input type="hidden" name="year" value="@year" />
+                <input type="hidden" name="month" value="@month" />
+                <button type="submit" class="btn btn-success"><i class="bi bi-send-check me-1"></i>Publish</button>
+            </form>
+        }
+        @if (Model.Payslips.Count > 0)
+        {
+            <a class="btn btn-light border" asp-action="Export" asp-route-year="@year" asp-route-month="@month"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+        }
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Employee</th>
+                    <th class="text-end">Base salary</th>
+                    <th class="text-center">Working</th>
+                    <th class="text-center">Present</th>
+                    <th class="text-center">Unpaid leave</th>
+                    <th class="text-center">Absent</th>
+                    <th class="text-end">Leave cut</th>
+                    <th class="text-end">Other</th>
+                    <th class="text-end">Net pay</th>
+                    <th>Status</th>
+                    <th class="text-end pe-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Payslips.Count == 0)
+                {
+                    <tr><td colspan="11" class="text-center text-muted py-5">No payslips for this month yet.</td></tr>
+                }
+                @foreach (var p in Model.Rows)
+                {
+                    <tr>
+                        <td class="ps-3"><span class="fw-semibold">@p.EmployeeName</span><br /><span class="text-muted">@p.EmployeeCode</span></td>
+                        <td class="text-end">@p.BaseSalary.ToString("N2")</td>
+                        <td class="text-center">@p.WorkingDays</td>
+                        <td class="text-center">@p.PresentDays.ToString("0.#")</td>
+                        <td class="text-center">@p.UnpaidLeaveDays.ToString("0.#")</td>
+                        <td class="text-center">@p.AbsentDays</td>
+                        <td class="text-end">@p.LeaveCut.ToString("N2")</td>
+                        <td class="text-end" title="@p.DeductionNote">@p.OtherDeductions.ToString("N2")</td>
+                        <td class="text-end fw-bold">@p.NetPay.ToString("N2")</td>
+                        <td>
+                            <span class="badge @(p.Status == PayslipStatus.Published ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis")">@p.Status</span>
+                        </td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <a class="btn btn-sm btn-light border" asp-action="Details" asp-route-id="@p.PayslipId" target="_blank" title="View payslip"><i class="bi bi-eye"></i></a>
+                            @if (canGenerate && p.Status == PayslipStatus.Draft && !CurrentUser.IsActingOnSelf(p.EmployeeId))
+                            {
+                                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="collapse" data-bs-target="#deduct-@p.PayslipId" title="Other deductions"><i class="bi bi-dash-circle"></i></button>
+                            }
+                        </td>
+                    </tr>
+                    @if (canGenerate && p.Status == PayslipStatus.Draft && !CurrentUser.IsActingOnSelf(p.EmployeeId))
+                    {
+                        <tr class="collapse" id="deduct-@p.PayslipId">
+                            <td colspan="11" class="bg-light">
+                                <form asp-action="Deductions" method="post" class="d-flex flex-wrap align-items-center gap-2 px-2">
+                                    <input type="hidden" name="id" value="@p.PayslipId" />
+                                    <input type="hidden" name="year" value="@year" />
+                                    <input type="hidden" name="month" value="@month" />
+                                    <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(p.RowVersion)" />
+                                    <input type="number" name="amount" class="form-control form-control-sm" style="max-width: 160px;" step="0.01" min="0" value="@p.OtherDeductions.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" required aria-label="Deduction amount" />
+                                    <input type="text" name="note" class="form-control form-control-sm flex-grow-1" maxlength="500" value="@p.DeductionNote" placeholder="Why is this deducted?" aria-label="Deduction note" />
+                                    <button type="submit" class="btn btn-sm btn-primary">Save deduction</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+            @if (Model.Payslips.Count > 0)
+            {
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td class="ps-3">Total (@Model.Payslips.Count)</td>
+                        <td class="text-end">@Model.Payslips.Sum(p => p.BaseSalary).ToString("N2")</td>
+                        <td colspan="4"></td>
+                        <td class="text-end">@Model.Payslips.Sum(p => p.LeaveCut).ToString("N2")</td>
+                        <td class="text-end">@Model.Payslips.Sum(p => p.OtherDeductions).ToString("N2")</td>
+                        <td class="text-end">@Model.Payslips.Sum(p => p.NetPay).ToString("N2")</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+    @if (Model.PageCount > 1)
+    {
+        <nav class="d-flex justify-content-between align-items-center p-3 small" aria-label="Payroll pages">
+            <span class="text-muted">Page @Model.Page of @Model.PageCount</span>
+            <span class="d-flex gap-2">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn btn-sm btn-light border" asp-action="Index" asp-route-year="@year" asp-route-month="@month" asp-route-page="@(Model.Page - 1)">Previous</a>
+                }
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a class="btn btn-sm btn-light border" asp-action="Index" asp-route-year="@year" asp-route-month="@month" asp-route-page="@(Model.Page + 1)">Next</a>
+                }
+            </span>
+        </nav>
+    }
+</div>

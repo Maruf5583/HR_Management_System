@@ -170,7 +170,7 @@
                                     }
                                 </td>
                                 <td class="text-muted small">
-                                    @req.CreatedAtUtc.ToString("dd MMM yyyy, hh:mm tt")
+                                    @req.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy, hh:mm tt")
                                 </td>
                                 <td class="pe-4 text-end">
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#actionModal-@req.RequestId">

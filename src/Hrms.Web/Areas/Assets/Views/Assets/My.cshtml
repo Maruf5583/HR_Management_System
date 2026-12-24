@@ -115,7 +115,7 @@
                                     <dd class="col-7 font-monospace text-dark text-truncate">@(asset.SerialNumber ?? "—")</dd>
 
                                     <dt class="col-5 text-muted">Issued Date:</dt>
-                                    <dd class="col-7 text-dark">@asset.AssignedAtUtc.ToString("dd MMM yyyy")</dd>
+                                    <dd class="col-7 text-dark">@asset.AssignedAtUtc.ToCompanyTime().ToString("dd MMM yyyy")</dd>
 
                                     @if (!string.IsNullOrWhiteSpace(asset.Note))
                                     {
@@ -166,7 +166,7 @@
                                             <dd class="col-sm-8 font-monospace text-dark">@(asset.SerialNumber ?? "Not specified")</dd>
 
                                             <dt class="col-sm-4 text-muted">Assigned Date:</dt>
-                                            <dd class="col-sm-8 text-dark">@asset.AssignedAtUtc.ToString("dd MMMM yyyy, hh:mm tt")</dd>
+                                            <dd class="col-sm-8 text-dark">@asset.AssignedAtUtc.ToCompanyTime().ToString("dd MMMM yyyy, hh:mm tt")</dd>
 
                                             <dt class="col-sm-4 text-muted">Handover Notes:</dt>
                                             <dd class="col-sm-8 text-dark">@(string.IsNullOrWhiteSpace(asset.Note) ? "No notes recorded upon assignment." : asset.Note)</dd>
@@ -312,7 +312,7 @@
                                             </div>
                                         </td>
                                         <td class="small text-dark">
-                                            @req.CreatedAtUtc.ToString("dd MMM yyyy")
+                                            @req.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy")
                                         </td>
                                         <td class="text-center">
                                             <span class="badge @reqBadgeClass px-2.5 py-1" style="font-size: 0.72rem;">@req.Status</span>
@@ -370,7 +370,7 @@
                                                                 <dd class="col-sm-8 fw-semibold text-dark">@req.IssueType</dd>
 
                                                                 <dt class="col-sm-4 text-muted">Submitted Date:</dt>
-                                                                <dd class="col-sm-8 text-dark">@req.CreatedAtUtc.ToString("dd MMMM yyyy, hh:mm tt")</dd>
+                                                                <dd class="col-sm-8 text-dark">@req.CreatedAtUtc.ToCompanyTime().ToString("dd MMMM yyyy, hh:mm tt")</dd>
 
                                                                 <dt class="col-sm-4 text-muted">Your Description:</dt>
                                                                 <dd class="col-sm-8 text-dark" style="white-space: pre-wrap;">@req.Description</dd>
@@ -390,7 +390,7 @@
                                                                 @if (req.ResolvedAtUtc.HasValue)
                                                                 {
                                                                     <dt class="col-sm-4 text-muted">Resolved On:</dt>
-                                                                    <dd class="col-sm-8 text-dark">@req.ResolvedAtUtc.Value.ToString("dd MMMM yyyy, hh:mm tt")</dd>
+                                                                    <dd class="col-sm-8 text-dark">@req.ResolvedAtUtc.Value.ToCompanyTime().ToString("dd MMMM yyyy, hh:mm tt")</dd>
                                                                 }
                                                             </dl>
                                                         </div>

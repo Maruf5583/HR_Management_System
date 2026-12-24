@@ -3,6 +3,16 @@ using Hrms.Identity.Domain.Enums;
 
 namespace Hrms.Web.Models;
 
+/// <summary>This month's payroll, for people who can see everyone's.</summary>
+public record PayrollStatusWidget(DateOnly Month, int Drafts, int Published);
+
+public static class PasswordRules
+{
+    public const int MinLength = 10;
+    public const string LengthMessage = "Password must be at least 10 characters.";
+    public const string Hint = "At least 10 characters, with an uppercase letter, a lowercase letter and a number.";
+}
+
 public class LoginViewModel
 {
     [Required(ErrorMessage = "Email is required.")]
@@ -20,12 +30,13 @@ public class LoginViewModel
 
 public class ChangePasswordViewModel
 {
+    [Required(ErrorMessage = "Current password is required.")]
     [DataType(DataType.Password)]
     [Display(Name = "Current Password")]
-    public string? CurrentPassword { get; set; }
+    public string CurrentPassword { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "New password is required.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [StringLength(100, MinimumLength = PasswordRules.MinLength, ErrorMessage = PasswordRules.LengthMessage)]
     [DataType(DataType.Password)]
     [Display(Name = "New Password")]
     public string NewPassword { get; set; } = string.Empty;
@@ -43,7 +54,7 @@ public class CreateUserViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Initial password is required.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [StringLength(100, MinimumLength = PasswordRules.MinLength, ErrorMessage = PasswordRules.LengthMessage)]
     [DataType(DataType.Password)]
     public string Password { get; set; } = string.Empty;
 
@@ -77,7 +88,7 @@ public class ResetPasswordViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "New password is required.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [StringLength(100, MinimumLength = PasswordRules.MinLength, ErrorMessage = PasswordRules.LengthMessage)]
     [DataType(DataType.Password)]
     public string NewPassword { get; set; } = string.Empty;
 }
@@ -121,4 +132,31 @@ public class PaginationViewModel
     public int TotalCount { get; set; } = 0;
     public int PageSize { get; set; } = 10;
     public string BaseUrl { get; set; } = string.Empty;
+}
+
+public class TwoFactorViewModel
+{
+    public bool IsEnabled { get; set; }
+    public string SharedKey { get; set; } = string.Empty;
+    public string AuthenticatorUri { get; set; } = string.Empty;
+    public IReadOnlyList<string> RecoveryCodes { get; set; } = Array.Empty<string>();
+}
+
+public class ResetForgottenPasswordViewModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Required]
+    public string Token { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "New password is required.")]
+    [StringLength(100, MinimumLength = PasswordRules.MinLength, ErrorMessage = PasswordRules.LengthMessage)]
+    [DataType(DataType.Password)]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Confirm the new password.")]
+    [Compare(nameof(NewPassword), ErrorMessage = "The passwords do not match.")]
+    [DataType(DataType.Password)]
+    public string ConfirmPassword { get; set; } = string.Empty;
 }

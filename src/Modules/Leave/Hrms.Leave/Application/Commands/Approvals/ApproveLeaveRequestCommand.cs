@@ -6,6 +6,8 @@ using Hrms.Leave.Domain.Enums;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.Approvals;
 
@@ -28,7 +30,10 @@ public class ApproveLeaveRequestHandler : IApproveLeaveRequestHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<ApproveLeaveRequestHandler> _logger;
+
     public ApproveLeaveRequestHandler(
+        ILogger<ApproveLeaveRequestHandler> logger,
         ILeaveDbContext context,
         ILeaveRecordRepository recordRepository,
         ILeaveBalanceRepository balanceRepository,
@@ -39,6 +44,7 @@ public class ApproveLeaveRequestHandler : IApproveLeaveRequestHandler
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _recordRepository = recordRepository;
         _balanceRepository = balanceRepository;
@@ -57,7 +63,7 @@ public class ApproveLeaveRequestHandler : IApproveLeaveRequestHandler
 
         return await strategy.ExecuteAsync(async () =>
         {
-            await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var tx = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             try
             {
                 // 1. Lock the record
@@ -78,6 +84,12 @@ public class ApproveLeaveRequestHandler : IApproveLeaveRequestHandler
                 if (currentEmployeeId.HasValue && currentEmployeeId.Value == record.EmployeeId)
                 {
                     return Result.Failure("You cannot approve your own leave request.");
+                }
+
+                if (await _yearHelper.GetLeaveYearAsync(record.StartDate, cancellationToken) !=
+                    await _yearHelper.GetLeaveYearAsync(record.EndDate, cancellationToken))
+                {
+                    return Result.Failure("This request spans two leave years. Reject it and ask for one request per year.");
                 }
 
                 // 4. Re-check overlap (ignoring this record)
@@ -156,7 +168,8 @@ public class ApproveLeaveRequestHandler : IApproveLeaveRequestHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result.Failure($"Failed to approve leave request: {ex.Message}");
+                _logger.LogError(ex, "Failed to approve leave request");
+                return Result.Failure("Failed to approve leave request. Please try again.");
             }
         });
     }

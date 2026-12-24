@@ -114,7 +114,7 @@
                 </li>
                 @foreach (var role in allRoles)
                 {
-                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="setRoleFilter('@role', '@role', this)"><span>@role</span></a></li>
+                    <li><a class="dropdown-item" href="javascript:void(0)" onclick="setRoleFilter('@Js(role)', '@Js(role)', this)"><span>@role</span></a></li>
                 }
             </ul>
         </div>
@@ -192,7 +192,7 @@
                                 {
                                     <div class="d-flex align-items-center gap-1">
                                         <i class="bi bi-clock-history text-muted"></i>
-                                        <span>@user.LastLoginAtUtc.Value.ToString("MMM dd, yyyy HH:mm")</span>
+                                        <span>@user.LastLoginAtUtc.Value.ToCompanyTime().ToString("MMM dd, yyyy HH:mm")</span>
                                     </div>
                                 }
                                 else
@@ -203,7 +203,7 @@
                             <td class="text-muted small">
                                 <div class="d-flex align-items-center gap-1">
                                     <i class="bi bi-calendar-event text-muted"></i>
-                                    <span>@user.CreatedAtUtc.ToString("MMM dd, yyyy")</span>
+                                    <span>@user.CreatedAtUtc.ToCompanyTime().ToString("MMM dd, yyyy")</span>
                                 </div>
                             </td>
                             <td class="text-end pe-4">
@@ -224,6 +224,34 @@
                                                 <span>Reset Password</span>
                                             </a>
                                         </li>
+                                        @if (user.Id != CurrentUser.UserId)
+                                        {
+                                            <li>
+                                                <form asp-action="ResetTwoFactor" method="post"
+                                                      data-confirm="Turn off two-factor sign-in for this user? Do this only after confirming who is asking."
+                                                      data-confirm-title="Reset two-factor" data-confirm-btn="Reset">
+                                                    <input type="hidden" name="id" value="@user.Id" />
+                                                    <button type="submit" class="dropdown-item py-1.5 d-flex align-items-center gap-2">
+                                                        <i class="bi bi-shield-x text-muted"></i>
+                                                        <span>Reset two-factor</span>
+                                                    </button>
+                                                </form>
+                                            </li>
+                                            var activate = user.Status != UserStatus.Active;
+                                            <li>
+                                                <form asp-action="SetStatus" method="post"
+                                                      data-confirm="@(activate ? "Allow this user to sign in again?" : "Block this user from signing in? Any open session ends at once.")"
+                                                      data-confirm-title="@(activate ? "Activate User" : "Deactivate User")"
+                                                      data-confirm-btn="@(activate ? "Activate" : "Deactivate")">
+                                                    <input type="hidden" name="id" value="@user.Id" />
+                                                    <input type="hidden" name="status" value="@(activate ? UserStatus.Active : UserStatus.Inactive)" />
+                                                    <button type="submit" class="dropdown-item py-1.5 d-flex align-items-center gap-2 @(activate ? "text-success" : "text-danger")">
+                                                        <i class="bi @(activate ? "bi-person-check" : "bi-person-slash")"></i>
+                                                        <span>@(activate ? "Activate" : "Deactivate")</span>
+                                                    </button>
+                                                </form>
+                                            </li>
+                                        }
                                     </ul>
                                 </div>
                             </td>

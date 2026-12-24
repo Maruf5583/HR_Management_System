@@ -38,12 +38,16 @@ public class UpdateLeaveTypeHandler : IUpdateLeaveTypeHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly IValidator<UpdateLeaveTypeCommand> _validator;
+
     public UpdateLeaveTypeHandler(
+        IValidator<UpdateLeaveTypeCommand> validator,
         ILeaveDbContext context,
         ILeaveTypeRepository repository,
         ICurrentUser currentUser,
         IClock clock)
     {
+        _validator = validator;
         _context = context;
         _repository = repository;
         _currentUser = currentUser;
@@ -52,6 +56,12 @@ public class UpdateLeaveTypeHandler : IUpdateLeaveTypeHandler
 
     public async Task<Result> HandleAsync(UpdateLeaveTypeCommand command, CancellationToken cancellationToken = default)
     {
+        var validation = await _validator.ValidateAsync(command, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Result.Failure(validation.Errors[0].ErrorMessage);
+        }
+
         var leaveType = await _repository.GetByIdAsync(command.LeaveTypeId, cancellationToken);
         if (leaveType == null)
         {

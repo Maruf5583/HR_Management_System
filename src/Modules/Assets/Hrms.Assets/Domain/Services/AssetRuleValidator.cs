@@ -67,6 +67,12 @@ public static class AssetRuleValidator
         AssetAssignment? activeAssignment,
         AssetStatus newStatus)
     {
+        // "Assigned" is only reached through an assignment; setting it by hand leaves nobody holding the asset.
+        if (activeAssignment == null && newStatus == AssetStatus.Assigned)
+        {
+            return Result.Failure(new Error("Asset.NoHolder", "Use Assign to give the asset to an employee."));
+        }
+
         if (activeAssignment != null && (newStatus == AssetStatus.Available || newStatus == AssetStatus.InRepair || newStatus == AssetStatus.Retired))
         {
             return Result.Failure(new Error("Asset.HasActiveAssignment", $"Cannot change status to {newStatus} while an employee holds an active assignment. Please return the asset first."));

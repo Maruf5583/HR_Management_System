@@ -44,7 +44,7 @@ public class ShiftService : IShiftService
     public async Task<IReadOnlyList<ShiftDto>> GetShiftsAsync(ShiftStatus? status = null, CancellationToken cancellationToken = default)
     {
         var shifts = await _shiftRepository.GetAllAsync(status, cancellationToken);
-        var today = DateOnly.FromDateTime(_clock.UtcNow);
+        var today = _clock.TodayLocal;
 
         return shifts.Select(s =>
         {
@@ -217,6 +217,17 @@ public class ShiftService : IShiftService
         if (shift == null)
         {
             return Result.Failure(Error.NotFound("Shift not found."));
+        }
+
+        if (status != ShiftStatus.Active)
+        {
+            var today = _clock.TodayLocal;
+            var assigned = (await _assignmentRepository.GetAssignmentsForShiftAsync(shiftId, cancellationToken))
+                .Count(a => a.EffectiveTo == null || a.EffectiveTo >= today);
+            if (assigned > 0)
+            {
+                return Result.Failure(Error.Conflict($"{assigned} current or upcoming assignment(s) use this shift. Move those employees to another shift first."));
+            }
         }
 
         if (shift.Status != status)
@@ -402,6 +413,13 @@ public class ShiftService : IShiftService
         }
 
         var currentAssignment = await _assignmentRepository.GetCurrentAssignmentAsync(command.EmployeeId, cancellationToken);
+        if (await _assignmentRepository.HasOverlappingAssignmentAsync(
+                command.EmployeeId, command.EffectiveFrom, null,
+                excludeAssignmentId: currentAssignment?.ShiftAssignmentId, cancellationToken: cancellationToken))
+        {
+            return Result<Guid>.Failure(Error.Conflict("The new shift would overlap another assignment for this employee. Change or remove that one first."));
+        }
+
         if (currentAssignment != null)
         {
             if (command.EffectiveFrom <= currentAssignment.EffectiveFrom)
@@ -442,6 +460,13 @@ public class ShiftService : IShiftService
             return Result.Failure(Error.Failure($"End date ({command.EffectiveTo:yyyy-MM-dd}) cannot be earlier than start date ({assignment.EffectiveFrom:yyyy-MM-dd})."));
         }
 
+        if (await _assignmentRepository.HasOverlappingAssignmentAsync(
+                assignment.EmployeeId, assignment.EffectiveFrom, command.EffectiveTo,
+                excludeAssignmentId: assignment.ShiftAssignmentId, cancellationToken: cancellationToken))
+        {
+            return Result.Failure(Error.Conflict("That end date overlaps with a later shift assignment for this employee."));
+        }
+
         assignment.EffectiveTo = command.EffectiveTo;
         await _assignmentRepository.SaveChangesAsync(cancellationToken);
 
@@ -454,7 +479,7 @@ public class ShiftService : IShiftService
         if (a == null) return null;
 
         var emp = await _employeeLookup.GetBasicInfoAsync(a.EmployeeId, cancellationToken);
-        var today = DateOnly.FromDateTime(_clock.UtcNow);
+        var today = _clock.TodayLocal;
 
         return new ShiftAssignmentDto(
             a.ShiftAssignmentId,
@@ -508,6 +533,12 @@ public class ShiftService : IShiftService
         if (assignment == null)
         {
             return Result.Failure(Error.NotFound("Shift assignment not found."));
+        }
+
+        // Assignments that have started are history: they are ended, not removed.
+        if (assignment.EffectiveFrom <= _clock.TodayLocal)
+        {
+            return Result.Failure(Error.Validation("This assignment has already started. Set an end date instead of deleting it."));
         }
 
         _assignmentRepository.Delete(assignment);

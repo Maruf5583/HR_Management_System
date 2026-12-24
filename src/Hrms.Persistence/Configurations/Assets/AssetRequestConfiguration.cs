@@ -48,7 +48,7 @@ public class AssetRequestConfiguration : IEntityTypeConfiguration<AssetRequest>
         builder.HasOne(r => r.Asset)
             .WithMany()
             .HasForeignKey(r => r.AssetId)
-            .OnDelete(DeleteBehavior.Cascade)
+            .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName("FK_AssetRequests_Assets");
 
         builder.HasIndex(r => r.Status)

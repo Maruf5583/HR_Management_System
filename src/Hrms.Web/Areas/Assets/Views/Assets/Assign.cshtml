@@ -70,7 +70,7 @@
                                     {
                                         var isSel = Model.EmployeeId != Guid.Empty && Model.EmployeeId.ToString() == emp.Value;
                                         <li>
-                                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center justify-content-between" href="javascript:void(0)" onclick="selectFormDropdown('assignEmployeeInput', 'assignEmployeeLabel', '@emp.Value', '@emp.Text', 'assignEmployeeDropdownBtn')">
+                                            <a class="dropdown-item rounded-2 py-2 d-flex align-items-center justify-content-between" href="javascript:void(0)" onclick="selectFormDropdown('assignEmployeeInput', 'assignEmployeeLabel', '@Js(emp.Value)', '@Js(emp.Text)', 'assignEmployeeDropdownBtn')">
                                                 <span>@emp.Text</span>
                                                 @if (isSel)
                                                 {

@@ -72,6 +72,7 @@ public class DailySheetController : Controller
                 ShiftStartTime = i.ShiftStartTime,
                 ShiftEndTime = i.ShiftEndTime,
                 IsReadonly = i.IsReadonly,
+                IsOwnRow = i.IsOwnRow,
                 RowVersionBase64 = i.RowVersion != null ? Convert.ToBase64String(i.RowVersion) : null
             }).ToList()
         };
@@ -82,6 +83,7 @@ public class DailySheetController : Controller
     [Authorize(Policy = Permissions.Attendance.Manage)]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestFormLimits(ValueCountLimit = 20_000)]
     public async Task<IActionResult> Save(SaveDailySheetInputModel model)
     {
         if (model.Items == null || model.Items.Count == 0)
@@ -94,7 +96,8 @@ public class DailySheetController : Controller
             x.EmployeeId,
             x.CheckInTime,
             x.CheckOutTime,
-            x.Note
+            x.Note,
+            DecodeRowVersion(x.RowVersion)
         )).ToList();
 
         var result = await _saveDailySheetHandler.HandleAsync(new SaveDailySheetCommand(model.WorkDate, items));
@@ -104,10 +107,26 @@ public class DailySheetController : Controller
         }
         else
         {
-            TempData["SuccessMessage"] = $"Daily attendance sheet for {model.WorkDate:yyyy-MM-dd} saved successfully.";
+            TempData["SuccessMessage"] = $"Daily attendance sheet for {model.WorkDate:yyyy-MM-dd}: {result.Value.Saved} row(s) saved.";
+            if (result.Value.Skipped.Count > 0)
+            {
+                TempData["ErrorMessage"] = $"{result.Value.Skipped.Count} row(s) were not saved. " +
+                    string.Join(" ", result.Value.Skipped.Take(5));
+            }
         }
 
         return RedirectToAction(nameof(Index), new { date = model.WorkDate.ToString("yyyy-MM-dd") });
+    }
+
+    private static byte[]? DecodeRowVersion(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+
+        var buffer = new byte[value.Length];
+        return Convert.TryFromBase64String(value, buffer, out var written) ? buffer[..written] : null;
     }
 
     [Authorize(Policy = Permissions.Attendance.Manage)]

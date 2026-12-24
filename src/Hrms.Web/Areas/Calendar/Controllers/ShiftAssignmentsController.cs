@@ -56,7 +56,7 @@ public class ShiftAssignmentsController : Controller
         {
             EmployeeId = employeeId ?? Guid.Empty,
             ShiftId = shiftId ?? Guid.Empty,
-            EffectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow)
+            EffectiveFrom = Hrms.Web.Infrastructure.SystemClock.Today
         };
 
         await PopulateAssignDataAsync(model, cancellationToken);
@@ -210,7 +210,7 @@ public class ShiftAssignmentsController : Controller
             CurrentShiftName = current.ShiftName,
             CurrentShiftFrom = current.EffectiveFrom,
             NewShiftId = Guid.Empty,
-            EffectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            EffectiveFrom = Hrms.Web.Infrastructure.SystemClock.Today.AddDays(1),
             AvailableShifts = shifts.Where(s => s.ShiftId != current.ShiftId).ToList()
         };
 

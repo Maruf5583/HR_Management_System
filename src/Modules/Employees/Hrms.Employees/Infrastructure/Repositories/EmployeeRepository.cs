@@ -40,14 +40,19 @@ public class EmployeeRepository : IEmployeeRepository
     {
         var format = await _settingsReader.GetStringAsync(SettingKeys.EmployeeCodeFormat, cancellationToken);
         var prefix = format.Contains('{') ? format.Substring(0, format.IndexOf('{')) : string.Empty;
+        var suffix = format.Contains('}') ? format.Substring(format.IndexOf('}') + 1) : string.Empty;
 
         var existingCodes = await _context.Employees
             .Select(e => e.EmployeeCode)
             .ToListAsync(cancellationToken);
 
         int maxNumber = 0;
-        foreach (var code in existingCodes)
+        foreach (var existing in existingCodes)
         {
+            var code = suffix.Length > 0 && existing.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+                ? existing[..^suffix.Length]
+                : existing;
+
             if (!string.IsNullOrEmpty(prefix) && code.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 var numPart = code.Substring(prefix.Length);

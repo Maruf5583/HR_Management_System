@@ -39,7 +39,8 @@ public record LeaveRecordDetailsDto(
     Guid? ReviewedByUserId,
     DateTime? ReviewedAtUtc,
     string? ReviewNote,
-    DateTime CreatedAtUtc
+    DateTime CreatedAtUtc,
+    bool HasDocument = false
 );
 
 public record GetLeaveRecordsQuery(
@@ -104,7 +105,7 @@ public class GetLeaveRecordsHandler : IGetLeaveRecordsHandler
             dbQuery = dbQuery.Where(lr => lr.EndDate <= query.ToDate.Value);
         }
 
-        var allEmployees = await _employeeLookup.GetActiveEmployeesDropdownAsync(cancellationToken);
+        var allEmployees = await _employeeLookup.GetAllEmployeesAsync(cancellationToken);
         var empMap = allEmployees.ToDictionary(e => e.EmployeeId, e => (e.EmployeeCode, e.FullName));
 
         if (!string.IsNullOrWhiteSpace(query.SearchTerm))
@@ -200,7 +201,8 @@ public class GetLeaveRecordsHandler : IGetLeaveRecordsHandler
             record.ReviewedByUserId,
             record.ReviewedAtUtc,
             record.ReviewNote,
-            record.CreatedAtUtc
+            record.CreatedAtUtc,
+            record.AttachmentKey != null
         );
     }
 }

@@ -87,7 +87,8 @@ public class UsersController : Controller
         {
             Id = user.Id,
             Email = user.Email,
-            RoleName = user.Roles.FirstOrDefault() ?? string.Empty,
+            // Saving keeps one role, so show the strongest one the user holds.
+            RoleName = user.Roles.FirstOrDefault(r => r == "Admin") ?? user.Roles.FirstOrDefault() ?? string.Empty,
             Status = user.Status,
             EmployeeId = user.EmployeeId
         };
@@ -139,6 +140,16 @@ public class UsersController : Controller
             TempData["SuccessMessage"] = $"User status updated to {status}.";
         }
 
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetTwoFactor(Guid id)
+    {
+        var result = await _userService.ResetTwoFactorAsync(id);
+        TempData[result.IsSuccess ? "SuccessMessage" : "ErrorMessage"] =
+            result.IsSuccess ? "Two-factor authentication was reset for this user." : result.Error.Message;
         return RedirectToAction(nameof(Index));
     }
 
@@ -197,6 +208,18 @@ public class UsersController : Controller
             .Where(e => !usedEmployeeIds.Contains(e.EmployeeId) || e.EmployeeId == selectedEmployeeId)
             .Select(e => new SelectListItem($"{e.FullName} ({e.EmployeeCode})", e.EmployeeId.ToString(), e.EmployeeId == selectedEmployeeId))
             .ToList();
+
+        // An employee who is not in the active list (on notice, for example) must stay selectable,
+        // or saving the form would silently unlink the account.
+        if (selectedEmployeeId.HasValue && allEmployees.All(e => e.EmployeeId != selectedEmployeeId.Value))
+        {
+            var linked = await _employeeLookup.GetBasicInfoAsync(selectedEmployeeId.Value);
+            if (linked != null)
+            {
+                available.Add(new SelectListItem($"{linked.FullName} ({linked.EmployeeCode}) - {linked.Status}",
+                    linked.EmployeeId.ToString(), true));
+            }
+        }
 
         ViewBag.Employees = available;
     }

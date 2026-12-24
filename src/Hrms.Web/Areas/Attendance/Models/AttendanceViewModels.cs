@@ -33,6 +33,7 @@ public class DailySheetRowViewModel
     public TimeSpan? ShiftEndTime { get; set; }
     public bool IsReadonly { get; set; }
     public string? RowVersionBase64 { get; set; }
+    public bool IsOwnRow { get; set; }
 }
 
 public class SaveDailySheetInputModel
@@ -47,6 +48,7 @@ public class DailySheetItemInputModel
     public TimeOnly? CheckInTime { get; set; }
     public TimeOnly? CheckOutTime { get; set; }
     public string? Note { get; set; }
+    public string? RowVersion { get; set; }
 }
 
 public class UpdateAttendanceRecordInputModel
@@ -66,6 +68,7 @@ public class MonthlyAttendanceViewModel
     public int DaysInMonth { get; set; }
     public string? SearchTerm { get; set; }
     public IReadOnlyList<MonthlyEmployeeAttendanceDto> Employees { get; set; } = new List<MonthlyEmployeeAttendanceDto>();
+    public IReadOnlyList<int> NonWorkingDays { get; set; } = new List<int>();
 }
 
 public class MyAttendanceViewModel
@@ -79,6 +82,9 @@ public class MyAttendanceViewModel
     public IReadOnlyList<AttendanceRequestDto> MyRequests { get; set; } = new List<AttendanceRequestDto>();
     public double TotalLoggedHours { get; set; }
     public double TotalOvertimeHours { get; set; }
+    public int StandardShiftMinutes { get; set; } = 480;
+    public decimal HalfDayHours { get; set; } = 4;
+    public string TimeZoneId { get; set; } = "Asia/Dhaka";
     public int WorkingDaysCount { get; set; }
     public int ScorePercent { get; set; }
 }

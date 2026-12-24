@@ -66,7 +66,7 @@ public class GetLeaveBalancesHandler : IGetLeaveBalancesHandler
             dbQuery = dbQuery.Where(lb => lb.LeaveTypeId == query.LeaveTypeId.Value);
         }
 
-        var allEmployees = await _employeeLookup.GetActiveEmployeesDropdownAsync(cancellationToken);
+        var allEmployees = await _employeeLookup.GetAllEmployeesAsync(cancellationToken);
         var empMap = allEmployees.ToDictionary(e => e.EmployeeId, e => (e.EmployeeCode, e.FullName));
 
         // If search term is provided, filter employee IDs

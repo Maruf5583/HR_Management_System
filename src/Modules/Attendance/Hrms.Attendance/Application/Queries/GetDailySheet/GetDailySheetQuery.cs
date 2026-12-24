@@ -6,6 +6,7 @@ using Hrms.Calendar.Contracts;
 using Hrms.Employees.Contracts;
 using Hrms.Leave.Contracts;
 using Hrms.Settings.Contracts;
+using Hrms.Shared.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Attendance.Application.Queries.GetDailySheet;
@@ -25,13 +26,17 @@ public class GetDailySheetHandler : IGetDailySheetHandler
     private readonly ILeaveQuery _leaveQuery;
     private readonly ISettingsReader _settingsReader;
 
+    private readonly ICurrentUser _currentUser;
+
     public GetDailySheetHandler(
+        ICurrentUser currentUser,
         IAttendanceDbContext context,
         IEmployeeLookup employeeLookup,
         ICalendarQuery calendarQuery,
         ILeaveQuery leaveQuery,
         ISettingsReader settingsReader)
     {
+        _currentUser = currentUser;
         _context = context;
         _employeeLookup = employeeLookup;
         _calendarQuery = calendarQuery;
@@ -62,8 +67,16 @@ public class GetDailySheetHandler : IGetDailySheetHandler
 
         foreach (var emp in employees.OrderBy(e => e.EmployeeCode))
         {
+            var info = await _employeeLookup.GetBasicInfoAsync(emp.EmployeeId, cancellationToken);
+            if (info != null && info.JoinDate > workDate && !existingRecords.ContainsKey(emp.EmployeeId))
+            {
+                continue; // not yet employed on this date
+            }
+
             var shift = await _calendarQuery.GetShiftForEmployeeAsync(emp.EmployeeId, workDate, cancellationToken);
             var isOnLeave = await _leaveQuery.IsOnLeaveAsync(emp.EmployeeId, workDate, cancellationToken);
+            var isHalfDayLeave = isOnLeave && await _leaveQuery.IsHalfDayLeaveAsync(emp.EmployeeId, workDate, cancellationToken);
+            var isOwnRow = _currentUser.IsActingOnSelf(emp.EmployeeId);
 
             if (existingRecords.TryGetValue(emp.EmployeeId, out var existing))
             {
@@ -95,7 +108,8 @@ public class GetDailySheetHandler : IGetDailySheetHandler
                     ShiftEndTime: shift?.EndTime,
                     ShiftVersionId: existing.ShiftVersionId,
                     IsReadonly: isReadonly,
-                    RowVersion: existing.RowVersion
+                    RowVersion: existing.RowVersion,
+                    IsOwnRow: isOwnRow
                 ));
             }
             else
@@ -114,7 +128,8 @@ public class GetDailySheetHandler : IGetDailySheetHandler
                     graceMinutes: shift?.GraceMinutes ?? 0,
                     breakMinutes: shift?.BreakMinutes ?? 0,
                     halfDayHours: halfDayHours,
-                    timeZone: timeZone
+                    timeZone: timeZone,
+                    isHalfDayLeave: isHalfDayLeave
                 );
 
                 bool isReadonly = initialCalc.Status == AttendanceStatus.Holiday ||
@@ -137,7 +152,8 @@ public class GetDailySheetHandler : IGetDailySheetHandler
                     ShiftEndTime: shift?.EndTime,
                     ShiftVersionId: initialCalc.ShiftVersionId,
                     IsReadonly: isReadonly,
-                    RowVersion: null
+                    RowVersion: null,
+                    IsOwnRow: isOwnRow
                 ));
             }
         }

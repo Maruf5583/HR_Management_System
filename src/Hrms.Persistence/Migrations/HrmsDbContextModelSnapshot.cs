@@ -161,6 +161,62 @@ namespace Hrms.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Hrms.Assets.Domain.Entities.AssetRequest", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<string>("AdminNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IssueType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("RequestId")
+                        .HasName("PK_AssetRequests");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("IX_AssetRequests_AssetId");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("IX_AssetRequests_EmployeeId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_AssetRequests_Status");
+
+                    b.ToTable("AssetRequests", (string)null);
+                });
+
             modelBuilder.Entity("Hrms.Attendance.Domain.Entities.AttendanceBreak", b =>
                 {
                     b.Property<Guid>("AttendanceBreakId")
@@ -187,6 +243,11 @@ namespace Hrms.Persistence.Migrations
 
                     b.HasIndex("AttendanceDayId")
                         .HasDatabaseName("IX_AttendanceBreaks_AttendanceDayId");
+
+                    b.HasIndex(new[] { "AttendanceDayId" }, "UQ_AttendanceBreaks_Open")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_AttendanceBreaks_Open")
+                        .HasFilter("[BreakEndUtc] IS NULL");
 
                     b.ToTable("AttendanceBreaks", (string)null);
                 });
@@ -928,6 +989,7 @@ namespace Hrms.Persistence.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetime2(3)");
 
                     b.Property<Guid?>("UpdatedByUserId")
@@ -1418,6 +1480,105 @@ namespace Hrms.Persistence.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("Hrms.Payroll.Domain.Entities.Payslip", b =>
+                {
+                    b.Property<Guid>("PayslipId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AbsentDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("BaseSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DeductionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("LeaveCut")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("NetPay")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("OtherDeductions")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("PerDayDivisor")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PerDayRate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("PresentDays")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("PublishedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("UnpaidLeaveDays")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("WorkingDays")
+                        .HasColumnType("int");
+
+                    b.HasKey("PayslipId")
+                        .HasName("PK_Payslips");
+
+                    b.HasIndex("EmployeeId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Payslips_Employee_Month");
+
+                    b.ToTable("Payslips", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Payslips_Amounts", "[NetPay] >= 0 AND [LeaveCut] >= 0 AND [OtherDeductions] >= 0");
+
+                            t.HasCheckConstraint("CK_Payslips_Month", "DAY([Month]) = 1");
+
+                            t.HasCheckConstraint("CK_Payslips_Published", "[Status] <> 'Published' OR [PublishedAtUtc] IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Hrms.Settings.Domain.Entities.Setting", b =>
                 {
                     b.Property<Guid>("SettingId")
@@ -1577,6 +1738,25 @@ namespace Hrms.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_AssetAssignments_Employees");
+
+                    b.Navigation("Asset");
+                });
+
+            modelBuilder.Entity("Hrms.Assets.Domain.Entities.AssetRequest", b =>
+                {
+                    b.HasOne("Hrms.Assets.Domain.Entities.Asset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_AssetRequests_Assets");
+
+                    b.HasOne("Hrms.Employees.Domain.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_AssetRequests_Employees");
 
                     b.Navigation("Asset");
                 });
@@ -1761,6 +1941,16 @@ namespace Hrms.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK_Notifications_AspNetUsers");
+                });
+
+            modelBuilder.Entity("Hrms.Payroll.Domain.Entities.Payslip", b =>
+                {
+                    b.HasOne("Hrms.Employees.Domain.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Payslips_Employees");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

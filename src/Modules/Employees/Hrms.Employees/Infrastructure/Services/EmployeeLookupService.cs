@@ -86,6 +86,21 @@ public class EmployeeLookupService : IEmployeeLookup
         return null;
     }
 
+    public async Task<IReadOnlyList<EmployeeLookupDto>> GetAllEmployeesAsync(CancellationToken cancellationToken = default)
+    {
+        return await _context.Employees
+            .AsNoTracking()
+            .OrderBy(e => e.EmployeeCode)
+            .Select(e => new EmployeeLookupDto(
+                e.EmployeeId,
+                e.EmployeeCode,
+                (e.FirstName + " " + e.LastName).Trim(),
+                e.Email,
+                e.JoinDate
+            ))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<EmployeeLookupDto>> GetActiveEmployeesDropdownAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Employees
@@ -96,7 +111,8 @@ public class EmployeeLookupService : IEmployeeLookup
                 e.EmployeeId,
                 e.EmployeeCode,
                 (e.FirstName + " " + e.LastName).Trim(),
-                e.Email
+                e.Email,
+                e.JoinDate
             ))
             .ToListAsync(cancellationToken);
     }

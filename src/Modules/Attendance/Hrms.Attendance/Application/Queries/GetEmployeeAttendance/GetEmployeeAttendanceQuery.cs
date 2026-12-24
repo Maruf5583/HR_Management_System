@@ -2,6 +2,7 @@ using Hrms.Attendance.Application.Abstractions;
 using Hrms.Attendance.Application.Models;
 using Hrms.Attendance.Domain.Enums;
 using Hrms.Calendar.Contracts;
+using Hrms.Employees.Contracts;
 using Hrms.Settings.Contracts;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,11 +25,15 @@ public class GetEmployeeAttendanceHandler : IGetEmployeeAttendanceHandler
     private readonly ICalendarQuery _calendarQuery;
     private readonly ISettingsReader _settingsReader;
 
+    private readonly IEmployeeLookup _employeeLookup;
+
     public GetEmployeeAttendanceHandler(
+        IEmployeeLookup employeeLookup,
         IAttendanceDbContext context,
         ICalendarQuery calendarQuery,
         ISettingsReader settingsReader)
     {
+        _employeeLookup = employeeLookup;
         _context = context;
         _calendarQuery = calendarQuery;
         _settingsReader = settingsReader;
@@ -51,6 +56,7 @@ public class GetEmployeeAttendanceHandler : IGetEmployeeAttendanceHandler
             .Where(a => a.EmployeeId == query.EmployeeId && a.WorkDate >= firstDay && a.WorkDate <= lastDay)
             .ToDictionaryAsync(a => a.WorkDate, cancellationToken);
 
+        var employee = await _employeeLookup.GetBasicInfoAsync(query.EmployeeId, cancellationToken);
         var dayDtos = new List<EmployeeAttendanceDayDto>();
         int present = 0, late = 0, halfDay = 0, absent = 0, onLeave = 0, holiday = 0, weekend = 0;
 
@@ -97,7 +103,10 @@ public class GetEmployeeAttendanceHandler : IGetEmployeeAttendanceHandler
             {
                 bool isHoliday = await _calendarQuery.IsHolidayAsync(date, cancellationToken);
                 bool isWorkingDay = await _calendarQuery.IsWorkingDayAsync(date, cancellationToken);
-                bool isUpcoming = date > todayLocal;
+                // Days outside the employment period, and today before any clock-in, are left blank.
+                bool outsideEmployment = employee != null &&
+                    (date < employee.JoinDate || (employee.ExitDate.HasValue && date > employee.ExitDate.Value));
+                bool isUpcoming = date > todayLocal || outsideEmployment;
 
                 AttendanceStatus status;
                 if (isHoliday)
@@ -113,6 +122,7 @@ public class GetEmployeeAttendanceHandler : IGetEmployeeAttendanceHandler
                 else
                 {
                     status = AttendanceStatus.Absent;
+                    isUpcoming = isUpcoming || date == todayLocal;
                     if (!isUpcoming) absent++;
                 }
 

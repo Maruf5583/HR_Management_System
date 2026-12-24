@@ -3,6 +3,7 @@ using Hrms.Leave.Domain.Enums;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.LeaveRequests;
 
@@ -20,12 +21,16 @@ public class CancelPendingLeaveHandler : ICancelPendingLeaveHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<CancelPendingLeaveHandler> _logger;
+
     public CancelPendingLeaveHandler(
+        ILogger<CancelPendingLeaveHandler> logger,
         ILeaveDbContext context,
         ILeaveRecordRepository recordRepository,
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _recordRepository = recordRepository;
         _currentUser = currentUser;
@@ -78,7 +83,8 @@ public class CancelPendingLeaveHandler : ICancelPendingLeaveHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result.Failure($"Failed to cancel pending request: {ex.Message}");
+                _logger.LogError(ex, "Failed to cancel pending request");
+                return Result.Failure("Failed to cancel pending request. Please try again.");
             }
         });
     }

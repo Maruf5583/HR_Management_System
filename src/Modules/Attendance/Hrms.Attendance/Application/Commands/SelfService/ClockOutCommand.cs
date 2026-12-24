@@ -1,5 +1,8 @@
 using Hrms.Attendance.Application.Abstractions;
+using Hrms.Attendance.Application.Services;
 using Hrms.Attendance.Domain.Enums;
+using Hrms.Calendar.Contracts;
+using Hrms.Settings.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
@@ -18,15 +21,20 @@ public class ClockOutHandler : IClockOutHandler
     private readonly IAttendanceDbContext _context;
     private readonly IClock _clock;
 
-    public ClockOutHandler(IAttendanceDbContext context, IClock clock)
+    private readonly ICalendarQuery _calendarQuery;
+    private readonly ISettingsReader _settingsReader;
+
+    public ClockOutHandler(IAttendanceDbContext context, IClock clock, ICalendarQuery calendarQuery, ISettingsReader settingsReader)
     {
         _context = context;
         _clock = clock;
+        _calendarQuery = calendarQuery;
+        _settingsReader = settingsReader;
     }
 
     public async Task<Result> HandleAsync(ClockOutCommand command, CancellationToken cancellationToken = default)
     {
-        var today = _clock.TodayLocal;
+        var today = await ActiveWorkDate.ResolveAsync(_context, _calendarQuery, _clock, command.EmployeeId, cancellationToken);
         var day = await _context.AttendanceDays
             .FirstOrDefaultAsync(a => a.EmployeeId == command.EmployeeId && a.WorkDate == today, cancellationToken);
 
@@ -64,13 +72,22 @@ public class ClockOutHandler : IClockOutHandler
 
         day.WorkedMinutes = workedMinutes;
 
-        // If worked less than 4 hours (240 minutes), set to HalfDay if not late
-        if (workedMinutes < 240 && day.Status == AttendanceStatus.Present)
+        var halfDayHours = await _settingsReader.GetDecimalAsync(SettingKeys.AttendanceHalfDayHours, cancellationToken);
+        if (workedMinutes < (int)Math.Round(halfDayHours * 60m) &&
+            day.Status is AttendanceStatus.Present or AttendanceStatus.Late)
         {
             day.Status = AttendanceStatus.HalfDay;
         }
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(Error.Conflict("Your attendance changed just now. Reload the page."));
+        }
+
         return Result.Success();
     }
 }

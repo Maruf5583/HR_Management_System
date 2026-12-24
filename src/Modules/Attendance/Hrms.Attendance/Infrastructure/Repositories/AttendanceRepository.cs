@@ -50,6 +50,11 @@ public class AttendanceRepository : IAttendanceRepository
         return Task.CompletedTask;
     }
 
+    public void Remove(AttendanceDay attendanceDay)
+    {
+        _context.AttendanceDays.Remove(attendanceDay);
+    }
+
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await _context.SaveChangesAsync(cancellationToken);

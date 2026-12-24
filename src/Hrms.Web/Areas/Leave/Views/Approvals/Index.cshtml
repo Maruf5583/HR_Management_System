@@ -54,7 +54,7 @@
                     foreach (var lt in leaveTypes)
                     {
                         <li>
-                            <a class="dropdown-item @(lt.Selected ? "active" : "")" href="javascript:void(0)" onclick="setLeaveTypeFilter('@lt.Value')">
+                            <a class="dropdown-item @(lt.Selected ? "active" : "")" href="javascript:void(0)" onclick="setLeaveTypeFilter('@Js(lt.Value)')">
                                 <span>@lt.Text</span>
                                 @if (lt.Selected) { <i class="bi bi-check2"></i> }
                             </a>
@@ -148,7 +148,7 @@
                                     </div>
                                 </td>
                                 <td class="small text-muted">
-                                    @item.AppliedAtUtc.ToString("dd MMM yyyy hh:mm tt")
+                                    @item.AppliedAtUtc.ToCompanyTime().ToString("dd MMM yyyy hh:mm tt")
                                 </td>
                                 <td class="pe-4 text-end">
                                     <a asp-action="Details" asp-route-id="@item.LeaveRecordId" class="btn btn-sm btn-primary rounded-3 px-3 fw-semibold shadow-xs">

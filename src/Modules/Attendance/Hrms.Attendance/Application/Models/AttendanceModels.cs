@@ -18,7 +18,8 @@ public record DailySheetItemDto(
     TimeSpan? ShiftEndTime,
     Guid? ShiftVersionId,
     bool IsReadonly, // true for weekends, holidays, approved leave
-    byte[]? RowVersion
+    byte[]? RowVersion,
+    bool IsOwnRow = false // only an Admin may change their own attendance
 );
 
 public record DailySheetDto(
@@ -33,8 +34,11 @@ public record DailySheetItemInput(
     Guid EmployeeId,
     TimeOnly? CheckInTime,
     TimeOnly? CheckOutTime,
-    string? Note
+    string? Note,
+    byte[]? RowVersion = null // the version the sheet was loaded with
 );
+
+public record DailySheetSaveResult(int Saved, IReadOnlyList<string> Skipped);
 
 public record AttendanceRecordDto(
     Guid AttendanceDayId,
@@ -72,7 +76,8 @@ public record MonthlyAttendanceDto(
     int Year,
     int Month,
     int DaysInMonth,
-    IReadOnlyList<MonthlyEmployeeAttendanceDto> Employees
+    IReadOnlyList<MonthlyEmployeeAttendanceDto> Employees,
+    IReadOnlyList<int> NonWorkingDays
 );
 
 public record EmployeeAttendanceDayDto(

@@ -32,5 +32,11 @@ public class AttendanceBreakConfiguration : IEntityTypeConfiguration<AttendanceB
 
         builder.HasIndex(b => b.AttendanceDayId)
             .HasDatabaseName("IX_AttendanceBreaks_AttendanceDayId");
+
+        // At most one open break per day, so a double submit cannot start two.
+        builder.HasIndex(b => b.AttendanceDayId, "UQ_AttendanceBreaks_Open")
+            .IsUnique()
+            .HasFilter("[BreakEndUtc] IS NULL")
+            .HasDatabaseName("UQ_AttendanceBreaks_Open");
     }
 }

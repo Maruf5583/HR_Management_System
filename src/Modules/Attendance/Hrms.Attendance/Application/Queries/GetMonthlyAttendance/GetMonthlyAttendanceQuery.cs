@@ -1,7 +1,9 @@
 using Hrms.Attendance.Application.Abstractions;
 using Hrms.Attendance.Application.Models;
 using Hrms.Attendance.Domain.Enums;
+using Hrms.Calendar.Contracts;
 using Hrms.Employees.Contracts;
+using Hrms.Shared.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Attendance.Application.Queries.GetMonthlyAttendance;
@@ -22,10 +24,17 @@ public class GetMonthlyAttendanceHandler : IGetMonthlyAttendanceHandler
     private readonly IAttendanceDbContext _context;
     private readonly IEmployeeLookup _employeeLookup;
 
+    private readonly ICalendarQuery _calendarQuery;
+    private readonly IClock _clock;
+
     public GetMonthlyAttendanceHandler(
+        ICalendarQuery calendarQuery,
+        IClock clock,
         IAttendanceDbContext context,
         IEmployeeLookup employeeLookup)
     {
+        _calendarQuery = calendarQuery;
+        _clock = clock;
         _context = context;
         _employeeLookup = employeeLookup;
     }
@@ -56,6 +65,22 @@ public class GetMonthlyAttendanceHandler : IGetMonthlyAttendanceHandler
             .GroupBy(a => a.EmployeeId)
             .ToDictionary(g => g.Key, g => g.ToDictionary(a => a.WorkDate.Day, a => a.Status));
 
+        var holidays = new HashSet<int>();
+        var weeklyOffs = new HashSet<int>();
+        for (int day = 1; day <= daysInMonth; day++)
+        {
+            var date = new DateOnly(year, month, day);
+            if (await _calendarQuery.IsHolidayAsync(date, cancellationToken))
+            {
+                holidays.Add(day);
+            }
+            else if (!await _calendarQuery.IsWorkingDayAsync(date, cancellationToken))
+            {
+                weeklyOffs.Add(day);
+            }
+        }
+
+        var today = _clock.TodayLocal;
         var employeeDtos = new List<MonthlyEmployeeAttendanceDto>();
 
         foreach (var emp in activeEmployees.OrderBy(e => e.EmployeeCode))
@@ -63,35 +88,34 @@ public class GetMonthlyAttendanceHandler : IGetMonthlyAttendanceHandler
             var dailyMap = new Dictionary<int, AttendanceStatus?>();
             int present = 0, late = 0, halfDay = 0, absent = 0, onLeave = 0, holiday = 0, weekend = 0;
 
-            if (recordsByEmployee.TryGetValue(emp.EmployeeId, out var empDays))
+            recordsByEmployee.TryGetValue(emp.EmployeeId, out var empDays);
+            for (int day = 1; day <= daysInMonth; day++)
             {
-                for (int day = 1; day <= daysInMonth; day++)
+                var date = new DateOnly(year, month, day);
+                AttendanceStatus? status = null;
+
+                if (empDays != null && empDays.TryGetValue(day, out var recorded))
                 {
-                    if (empDays.TryGetValue(day, out var status))
-                    {
-                        dailyMap[day] = status;
-                        switch (status)
-                        {
-                            case AttendanceStatus.Present: present++; break;
-                            case AttendanceStatus.Late: late++; break;
-                            case AttendanceStatus.HalfDay: halfDay++; break;
-                            case AttendanceStatus.Absent: absent++; break;
-                            case AttendanceStatus.OnLeave: onLeave++; break;
-                            case AttendanceStatus.Holiday: holiday++; break;
-                            case AttendanceStatus.Weekend: weekend++; break;
-                        }
-                    }
-                    else
-                    {
-                        dailyMap[day] = null;
-                    }
+                    status = recorded;
                 }
-            }
-            else
-            {
-                for (int day = 1; day <= daysInMonth; day++)
+                else if (date <= today && (emp.JoinDate == null || date >= emp.JoinDate.Value))
                 {
-                    dailyMap[day] = null;
+                    status = holidays.Contains(day) ? AttendanceStatus.Holiday
+                        : weeklyOffs.Contains(day) ? AttendanceStatus.Weekend
+                        : date < today ? AttendanceStatus.Absent
+                        : null;
+                }
+
+                dailyMap[day] = status;
+                switch (status)
+                {
+                    case AttendanceStatus.Present: present++; break;
+                    case AttendanceStatus.Late: late++; break;
+                    case AttendanceStatus.HalfDay: halfDay++; break;
+                    case AttendanceStatus.Absent: absent++; break;
+                    case AttendanceStatus.OnLeave: onLeave++; break;
+                    case AttendanceStatus.Holiday: holiday++; break;
+                    case AttendanceStatus.Weekend: weekend++; break;
                 }
             }
 
@@ -114,7 +138,8 @@ public class GetMonthlyAttendanceHandler : IGetMonthlyAttendanceHandler
             Year: year,
             Month: month,
             DaysInMonth: daysInMonth,
-            Employees: employeeDtos
+            Employees: employeeDtos,
+            NonWorkingDays: holidays.Concat(weeklyOffs).ToList()
         );
     }
 }

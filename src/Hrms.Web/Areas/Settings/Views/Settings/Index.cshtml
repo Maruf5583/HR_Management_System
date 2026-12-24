@@ -29,8 +29,6 @@
 
         <input type="hidden" asp-for="CompanyNameDescription" />
         <input type="hidden" asp-for="CompanyTimezoneDescription" />
-        <input type="hidden" asp-for="CompanyLogo" />
-        <input type="hidden" asp-for="CompanyFavicon" />
         <input type="hidden" asp-for="AttendanceHalfDayHoursDescription" />
         <input type="hidden" asp-for="AttendanceHolidayPriorityDescription" />
         <input type="hidden" asp-for="LeaveYearStartDescription" />
@@ -102,10 +100,10 @@
                             </div>
                         }
 
-                        <input asp-for="LogoFile" type="file" class="form-control" accept=".png,.jpg,.jpeg,.svg,.webp" />
+                        <input asp-for="LogoFile" type="file" class="form-control" accept=".png,.jpg,.jpeg,.webp" />
                         <span asp-validation-for="LogoFile" class="text-danger small d-block mt-1"></span>
                         <div class="form-text text-muted small mt-1">
-                            <i class="bi bi-info-circle me-1"></i>Formats: PNG, JPG, JPEG, SVG, WebP. Recommended height: 40px, max size: 2 MB.
+                            <i class="bi bi-info-circle me-1"></i>Formats: PNG, JPG, JPEG, WebP. Recommended height: 40px, max size: 2 MB.
                         </div>
                     </div>
 
@@ -134,10 +132,10 @@
                             </div>
                         }
 
-                        <input asp-for="FaviconFile" type="file" class="form-control" accept=".ico,.png,.svg" />
+                        <input asp-for="FaviconFile" type="file" class="form-control" accept=".ico,.png" />
                         <span asp-validation-for="FaviconFile" class="text-danger small d-block mt-1"></span>
                         <div class="form-text text-muted small mt-1">
-                            <i class="bi bi-info-circle me-1"></i>Formats: ICO, PNG, SVG. Recommended: 32x32px or 64x64px, max size: 512 KB.
+                            <i class="bi bi-info-circle me-1"></i>Formats: ICO, PNG. Recommended: 32x32px or 64x64px, max size: 512 KB.
                         </div>
                     </div>
                 </div>

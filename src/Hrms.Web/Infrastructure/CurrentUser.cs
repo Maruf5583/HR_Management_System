@@ -55,16 +55,8 @@ public class CurrentUser : ICurrentUser
             var httpContext = _httpContextAccessor.HttpContext;
             if (httpContext == null) return null;
 
-            var forwardedFor = httpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(forwardedFor))
-            {
-                var clientIp = forwardedFor.Split(',')[0].Trim();
-                if (!string.IsNullOrWhiteSpace(clientIp))
-                {
-                    return NormalizeIp(clientIp);
-                }
-            }
-
+            // X-Forwarded-For is not read here: anyone can send it. Behind a reverse proxy,
+            // the forwarded headers middleware sets RemoteIpAddress from trusted proxies only.
             var remoteIp = httpContext.Connection.RemoteIpAddress;
             return NormalizeIp(remoteIp?.ToString());
         }

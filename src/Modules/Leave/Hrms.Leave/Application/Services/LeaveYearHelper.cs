@@ -7,6 +7,8 @@ namespace Hrms.Leave.Application.Services;
 public interface ILeaveYearHelper
 {
     Task<int> GetLeaveYearAsync(DateOnly date, CancellationToken cancellationToken = default);
+    Task<(DateOnly Start, DateOnly End)> GetYearRangeAsync(int year, CancellationToken cancellationToken = default);
+
     Task<LeaveBalance> GetOrCreateBalanceAsync(
         Guid employeeId,
         Guid leaveTypeId,
@@ -56,6 +58,18 @@ public class LeaveYearHelper : ILeaveYearHelper
         }
 
         return date.Year - 1;
+    }
+
+    public async Task<(DateOnly Start, DateOnly End)> GetYearRangeAsync(int year, CancellationToken cancellationToken = default)
+    {
+        // The first day of a leave year is the first date that belongs to it.
+        var start = new DateOnly(year, 1, 1);
+        while (await GetLeaveYearAsync(start, cancellationToken) != year)
+        {
+            start = start.AddDays(1);
+        }
+
+        return (start, start.AddYears(1).AddDays(-1));
     }
 
     public async Task<LeaveBalance> GetOrCreateBalanceAsync(

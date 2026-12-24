@@ -49,7 +49,7 @@
             <i class="bi bi-clock-history fs-5 text-primary"></i>
             <div>
                 <span id="empLiveClock" class="fw-bold text-dark fs-6 font-monospace">@Model.CurrentTimeFormatted</span>
-                <small class="text-muted d-block text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.05em;">Asia/Dhaka</small>
+                <small class="text-muted d-block text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.05em;">@Hrms.Web.Infrastructure.SystemClock.ZoneId</small>
             </div>
         </div>
     </div>
@@ -88,7 +88,7 @@
                     <div class="workspace-card-body flex-grow-1 d-flex flex-column justify-content-between">
                         @if (Model.Today.Status == Hrms.Attendance.Domain.Enums.AttendanceStatus.Holiday)
                         {
-                            var todayHolidayName = Model.Calendar.Holidays.TryGetValue(DateOnly.FromDateTime(DateTime.Today), out var hName) && !string.IsNullOrWhiteSpace(hName)
+                            var todayHolidayName = Model.Calendar.Holidays.TryGetValue(Hrms.Web.Infrastructure.SystemClock.Today, out var hName) && !string.IsNullOrWhiteSpace(hName)
                                 ? hName
                                 : (!string.IsNullOrWhiteSpace(Model.Today.Note) ? Model.Today.Note : "Statutory Holiday");
                             <div class="p-3 rounded-3 bg-warning-subtle border border-warning-subtle mb-3">
@@ -202,7 +202,7 @@
                 <div class="d-flex flex-column flex-grow-1">
                     <div class="workspace-card-header">
                         <h6 class="workspace-card-title">Leave Entitlement</h6>
-                        <span class="badge bg-light text-secondary border fw-medium" style="font-size: 0.7rem;">Year @DateTime.Now.Year</span>
+                        <span class="badge bg-light text-secondary border fw-medium" style="font-size: 0.7rem;">Year @Hrms.Web.Infrastructure.SystemClock.Now.Year</span>
                     </div>
 
                     <div class="workspace-card-body flex-grow-1 d-flex flex-column justify-content-between">
@@ -228,7 +228,7 @@
                         {
                             <div class="text-center py-3 text-muted small">
                                 <i class="bi bi-wallet2 text-secondary opacity-50 d-block fs-3 mb-1"></i>
-                                No leave policies assigned for @DateTime.Now.Year.
+                                No leave policies assigned for @Hrms.Web.Infrastructure.SystemClock.Now.Year.
                             </div>
                         }
 
@@ -476,7 +476,7 @@
                         @for (int dayNum = 1; dayNum <= Model.Calendar.TotalDaysInMonth; dayNum++)
                         {
                             var cellDate = new DateOnly(Model.Calendar.Year, Model.Calendar.Month, dayNum);
-                            var isToday = cellDate == DateOnly.FromDateTime(DateTime.Today);
+                            var isToday = cellDate == Hrms.Web.Infrastructure.SystemClock.Today;
                             var isWeekend = Model.Calendar.WeeklyOffDays.Contains(cellDate.DayOfWeek);
                             var isHoliday = Model.Calendar.Holidays.ContainsKey(cellDate);
                             var holidayName = isHoliday ? Model.Calendar.Holidays[cellDate] : null;
@@ -530,7 +530,7 @@
                                 tooltipText += " - Weekend Off";
                             }
 
-                            <div class="@cellClass" data-bs-toggle="tooltip" title="@tooltipText" style="cursor: pointer; min-height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px;" onclick="selectCalendarDay(this, '@cellDate.ToString("dddd, dd MMMM yyyy")', '@tooltipText')">
+                            <div class="@cellClass" data-bs-toggle="tooltip" title="@tooltipText" style="cursor: pointer; min-height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 6px;" onclick="selectCalendarDay(this, '@Js(cellDate.ToString("dddd, dd MMMM yyyy"))', '@Js(tooltipText)')">
                                 <span>@dayNum</span>
                             </div>
                         }

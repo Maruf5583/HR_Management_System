@@ -60,3 +60,14 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# Uploaded private documents
+**/App_Data/
+
+# Local tool settings, and the security report with reproduction steps (keep it private)
+.claude/
+QA_REPORT.md
+
+# Secrets
+.env
+.env.*

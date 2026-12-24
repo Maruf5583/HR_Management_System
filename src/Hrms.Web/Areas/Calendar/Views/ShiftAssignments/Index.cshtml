@@ -106,7 +106,7 @@
                 @foreach (var s in Model.Shifts)
                 {
                     <li>
-                        <a class="dropdown-item" href="javascript:void(0)" onclick="setShiftFilter('@s.Name', '@s.Name', this)">
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="setShiftFilter('@Js(s.Name)', '@Js(s.Name)', this)">
                             <span>@s.Name</span>
                         </a>
                     </li>
@@ -355,7 +355,7 @@
                             </p>
                             <div>
                                 <label class="form-label small fw-semibold text-muted">End Date (Inclusive):</label>
-                                <input type="date" name="endDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                                <input type="date" name="endDate" class="form-control" value="@Hrms.Web.Infrastructure.SystemClock.Now.ToString("yyyy-MM-dd")" required />
                             </div>
                         </div>
                         <div class="modal-footer border-top py-2">

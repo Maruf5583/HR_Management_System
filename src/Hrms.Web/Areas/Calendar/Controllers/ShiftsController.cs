@@ -152,7 +152,7 @@ public class ShiftsController : Controller
             EndTime = current?.EndTime ?? new TimeSpan(18, 0, 0),
             GraceMinutes = current?.GraceMinutes ?? 15,
             BreakMinutes = current?.BreakMinutes ?? 60,
-            EffectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1))
+            EffectiveFrom = Hrms.Web.Infrastructure.SystemClock.Today.AddDays(1)
         };
 
         return View(model);

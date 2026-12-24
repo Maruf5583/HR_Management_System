@@ -9,6 +9,8 @@ using Hrms.Settings.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.LeaveRequests;
 
@@ -17,7 +19,8 @@ public record ApplyLeaveCommand(
     DateOnly StartDate,
     DateOnly EndDate,
     bool IsHalfDay,
-    string? Reason
+    string? Reason,
+    string? AttachmentKey = null
 );
 
 public class ApplyLeaveCommandValidator : AbstractValidator<ApplyLeaveCommand>
@@ -64,7 +67,10 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<ApplyLeaveHandler> _logger;
+
     public ApplyLeaveHandler(
+        ILogger<ApplyLeaveHandler> logger,
         ILeaveDbContext context,
         ILeaveRecordRepository recordRepository,
         ILeaveTypeRepository typeRepository,
@@ -75,6 +81,7 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _recordRepository = recordRepository;
         _typeRepository = typeRepository;
@@ -96,9 +103,9 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
 
         // 1. Employee must be active
         var empInfo = await _employeeLookup.GetBasicInfoAsync(employeeId.Value, cancellationToken);
-        if (empInfo == null || !string.Equals(empInfo.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        if (empInfo == null || empInfo.Status is not ("Active" or "OnNotice"))
         {
-            return Result<Guid>.Failure("Only active employees can apply for leave.");
+            return Result<Guid>.Failure("Only current employees can apply for leave.");
         }
 
         // 2. Start date must be today or later in company local timezone
@@ -118,6 +125,12 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
             return Result<Guid>.Failure("Half-day leave must start and end on the same date.");
         }
 
+        if (await _yearHelper.GetLeaveYearAsync(command.StartDate, cancellationToken) !=
+            await _yearHelper.GetLeaveYearAsync(command.EndDate, cancellationToken))
+        {
+            return Result<Guid>.Failure("A request cannot span two leave years. Submit one request for each year.");
+        }
+
         // 3. Active leave type check
         var leaveType = await _typeRepository.GetByIdAsync(command.LeaveTypeId, cancellationToken);
         if (leaveType == null || leaveType.Status != LeaveTypeStatus.Active)
@@ -125,12 +138,17 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
             return Result<Guid>.Failure("Selected leave type is not active or does not exist.");
         }
 
+        if (leaveType.RequiresDocument && command.AttachmentKey == null)
+        {
+            return Result<Guid>.Failure($"{leaveType.Name} requires a supporting document. Attach a PDF or image.");
+        }
+
         var dbContext = (DbContext)_context;
         var strategy = dbContext.Database.CreateExecutionStrategy();
 
         return await strategy.ExecuteAsync(async () =>
         {
-            await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var tx = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             try
             {
                 // 4. Overlap check with UPDLOCK, HOLDLOCK
@@ -172,10 +190,12 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
                 await _context.SaveChangesAsync(cancellationToken);
 
                 // Account for any leave requests currently pending approval so an employee cannot over-apply
+                var (yearStart, yearEnd) = await _yearHelper.GetYearRangeAsync(leaveYear, cancellationToken);
                 var pendingDays = await _context.LeaveRecords
                     .Where(r => r.EmployeeId == employeeId.Value &&
                                 r.LeaveTypeId == command.LeaveTypeId &&
-                                r.Status == LeaveRecordStatus.Pending)
+                                r.Status == LeaveRecordStatus.Pending &&
+                                r.StartDate >= yearStart && r.StartDate <= yearEnd)
                     .SumAsync(r => (decimal?)r.TotalDays, cancellationToken) ?? 0m;
 
                 var availableBalance = balance.Remaining - pendingDays;
@@ -196,6 +216,7 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
                     IsHalfDay = command.IsHalfDay,
                     TotalDays = totalDays,
                     Reason = command.Reason?.Trim(),
+                    AttachmentKey = command.AttachmentKey,
                     Status = LeaveRecordStatus.Pending,
                     CreatedAtUtc = nowUtc,
                     CreatedByUserId = _currentUser.UserId,
@@ -212,7 +233,8 @@ public class ApplyLeaveHandler : IApplyLeaveHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result<Guid>.Failure($"Failed to apply for leave: {ex.Message}");
+                _logger.LogError(ex, "Failed to apply for leave");
+                return Result<Guid>.Failure("Failed to apply for leave. Please try again.");
             }
         });
     }

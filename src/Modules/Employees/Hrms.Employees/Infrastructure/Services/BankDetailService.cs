@@ -4,6 +4,7 @@ using Hrms.Employees.Application.Models;
 using Hrms.Employees.Application.Services;
 using Hrms.Employees.Domain.Entities;
 using Hrms.Employees.Domain.Enums;
+using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,12 +15,16 @@ public class BankDetailService : IBankDetailService
     private readonly IEmployeesDbContext _dbContext;
     private readonly IValidator<SubmitBankDetailModel> _validator;
 
+    private readonly ICurrentUser? _currentUser;
+
     public BankDetailService(
         IEmployeesDbContext dbContext,
-        IValidator<SubmitBankDetailModel> validator)
+        IValidator<SubmitBankDetailModel> validator,
+        ICurrentUser? currentUser = null)
     {
         _dbContext = dbContext;
         _validator = validator;
+        _currentUser = currentUser;
     }
 
     public async Task<EmployeeBankProfileDto> GetEmployeeBankProfileAsync(Guid employeeId, CancellationToken cancellationToken = default)
@@ -147,6 +152,17 @@ public class BankDetailService : IBankDetailService
             return Result.Failure(new Error("BankDetail.NotPending", "This bank detail request has already been reviewed."));
         }
 
+        if (_currentUser.IsActingOnSelf(request.EmployeeId))
+        {
+            return Result.Failure(new Error("BankDetail.SelfReview", CurrentUserExtensions.SelfApprovalMessage));
+        }
+
+        const string changedMessage = "The employee changed these bank details after you opened the page. Reload and check them again.";
+        if (model.Version != VersionOf(request))
+        {
+            return Result.Failure(new Error("BankDetail.Changed", changedMessage));
+        }
+
         DateTime now = DateTime.UtcNow;
 
         if (model.IsApproved)
@@ -177,9 +193,20 @@ public class BankDetailService : IBankDetailService
         request.UpdatedAtUtc = now;
         request.UpdatedByUserId = reviewerUserId;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Result.Failure(new Error("BankDetail.Changed", changedMessage));
+        }
+
         return Result.Success();
     }
+
+    /// <summary>Changes whenever the request is edited, so a reviewer approves only what they saw.</summary>
+    private static long VersionOf(EmployeeBankDetail b) => (b.UpdatedAtUtc ?? b.CreatedAtUtc).Ticks;
 
     private static BankDetailDto MapToDto(EmployeeBankDetail b)
     {
@@ -201,7 +228,8 @@ public class BankDetailService : IBankDetailService
             b.IsActive,
             b.CreatedAtUtc,
             b.ReviewedAtUtc,
-            b.ReviewRemarks
+            b.ReviewRemarks,
+            VersionOf(b)
         );
     }
 }

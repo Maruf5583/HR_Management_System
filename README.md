@@ -5,7 +5,6 @@
 [![Database](https://img.shields.io/badge/Database-SQL%20Server%202022-CC292B?logo=microsoft-sql-server&logoColor=white)](https://www.microsoft.com/sql-server/)
 [![ORM](https://img.shields.io/badge/ORM-EF%20Core%208.0-512BD4)](https://learn.microsoft.com/ef/core/)
 [![UI](https://img.shields.io/badge/UI-Bootstrap%205%20%7C%20Razor%20MVC-7952B3?logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-179%20Passing-brightgreen)](tests/)
 
 A robust, enterprise-grade Human Resource Management System designed for single-company operations. Built with a **clean Modular Monolithic Architecture**, CQRS patterns, permission-based authorization, and modern ASP.NET Core MVC with responsive dashboard analytics.
 
@@ -200,12 +199,11 @@ Reports -> Payroll -> Attendance -> Leave -> Calendar -> Employees -> Settings /
 <summary><b>7. Payroll & Compensation</b> (Click to collapse/expand)</summary>
 
 - **Path:** [`src/Modules/Payroll/`](src/Modules/Payroll/)
-- **Contracts:** [`src/Modules/Payroll/Hrms.Payroll.Contracts/`](src/Modules/Payroll/Hrms.Payroll.Contracts/)
 - **Capabilities:**
   - Automated monthly payslip generation based on employee grade base salaries, worked days, unpaid leave deductions, and custom deductions.
   - Two-stage lifecycle: **Draft** -> **Published**.
   - Employees can view and download only **Published** payslips for their own account.
-  - Professional PDF export layout via QuestPDF.
+  - Printable payslip page (use the browser's "Save as PDF") and Excel payroll register.
 </details>
 
 <details open>
@@ -345,11 +343,59 @@ Hrms/
    }
    ```
 
-### Database Migration & Seeding
-Run Entity Framework Core migrations to instantiate the schema and seed initial settings, working days, and administrator accounts:
+### Seed accounts (no default passwords)
+The repository contains no passwords. Set your own for local development with user secrets
+(at least 10 characters with upper case, lower case and a digit):
+
 ```powershell
-dotnet ef database update --project src/Hrms.Persistence --startup-project src/Hrms.Web
+dotnet user-secrets init --project src/Hrms.Web
 ```
+```powershell
+dotnet user-secrets set "Seed:AdminPassword" "<your password>" --project src/Hrms.Web
+```
+```powershell
+dotnet user-secrets set "Seed:HrPassword" "<your password>" --project src/Hrms.Web
+```
+```powershell
+dotnet user-secrets set "Seed:EmployeePassword" "<your password>" --project src/Hrms.Web
+```
+
+An account is created only when its role has no user yet. The HR and Employee demo accounts are
+created only in Development. Set `Login:ShowDemoAccounts` to `true` (Development only) to show
+one-click demo cards on the login page.
+
+### Database Migration & Seeding
+In Development the application migrates and seeds on startup. In Production it does neither on
+startup; run it once per deployment with `Seed__AdminEmail` and `Seed__AdminPassword` set for the
+first run:
+
+```powershell
+dotnet Hrms.Web.dll --seed-only
+```
+
+Behind a reverse proxy, list the proxy addresses in `ReverseProxy:KnownProxies` so client IP
+addresses are recorded correctly.
+
+### Account security
+- A password set by someone else (new account or admin reset), or one that no longer meets the
+  rules, must be changed at the next sign-in.
+- Users can turn on two-factor sign-in (authenticator app) from the profile menu; an admin can reset
+  it from the Users page.
+
+### Email (optional)
+"Forgot password" and email copies of notifications are off until these are set:
+
+```json
+"App": { "PublicBaseUrl": "https://hr.example.com" },
+"Email": { "From": "no-reply@example.com", "SmtpHost": "smtp.example.com", "Port": 587, "UseSsl": true, "Username": "..." }
+```
+
+Keep `Email:Password` in user secrets or the `Email__Password` environment variable. For local
+testing set `Email:PickupDirectory` to a folder instead of `SmtpHost`.
+
+### Uploaded documents
+Leave documents are stored outside the web root in `src/Hrms.Web/App_Data/`. Include that folder
+in backups.
 
 ### Run the Application
 Launch the web server:
@@ -360,35 +406,11 @@ Open your browser and navigate to `https://localhost:5001` or `http://localhost:
 
 ---
 
-## 🔑 Default System Accounts
-
-The database seeder provisions initial role-based demonstration accounts:
-
-| Role | Email Address | Default Password | Description |
-| :--- | :--- | :--- | :--- |
-| **System Admin** | `admin@hrms.local` | `Admin@123456` | Full administrative control over users, roles, settings, and logs. |
-| **HR Manager** | `hr@hrms.local` | `Hr@123456` | Operational control over employees, attendance, leave, and payroll. |
-| **Staff Employee** | `maruf@gmail.com` | `Employee@123456` | Standard employee self-service account with custom profile picture. |
-
-> ⚠️ **Note:** Always change default passwords before deploying to production environments.
-
----
-
-## 🧪 Testing & Quality Assurance
-
-The solution enforces automated test verification across all business rules, calculations, and domain logic:
+## 🧪 Testing
 
 ```powershell
 dotnet test
 ```
-
-### Test Suite Summary (179 Tests Passing):
-- **[`Hrms.Employees.Tests`](tests/Hrms.Employees.Tests):** Department-Designation-Grade composite validation, photo validation, employee lifecycle status rules (46 tests).
-- **[`Hrms.Assets.Tests`](tests/Hrms.Assets.Tests):** Asset allocation uniqueness, condition transitions, assignment history rules (41 tests).
-- **[`Hrms.Identity.Tests`](tests/Hrms.Identity.Tests):** Permission policy generation, claims factory, lockout and security stamp validation (38 tests).
-- **[`Hrms.Leave.Tests`](tests/Hrms.Leave.Tests):** Leave deduction algorithms (excluding weekends & holidays), balance limits, cancellation reversals (35 tests).
-- **[`Hrms.Attendance.Tests`](tests/Hrms.Attendance.Tests):** Priority calculation rules (Holiday/Weekend -> Leave -> Absent -> HalfDay -> Late -> Present), overtime thresholds, break deductions (14 tests).
-- **[`Hrms.Reports.Tests`](tests/Hrms.Reports.Tests):** Dashboard statistical aggregations, query models, and export verification (5 tests).
 
 ---
 

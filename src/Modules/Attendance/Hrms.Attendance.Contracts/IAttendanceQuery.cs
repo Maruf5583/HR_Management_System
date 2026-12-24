@@ -17,4 +17,11 @@ public interface IAttendanceQuery
         Guid employeeId,
         DateOnly monthStart,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Dates in the range that have an attendance row of any status.</summary>
+    Task<IReadOnlyCollection<DateOnly>> GetRecordedDatesAsync(
+        Guid employeeId,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default);
 }

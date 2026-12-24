@@ -6,6 +6,8 @@ using Hrms.Identity.Application.Models;
 using Hrms.Identity.Application.Services;
 using Hrms.Identity.Domain.Entities;
 using Hrms.Identity.Domain.Services;
+using Hrms.Shared.Abstractions;
+using Hrms.Shared.Constants;
 using Hrms.Shared.Primitives;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,15 +21,18 @@ public class RoleService : IRoleService
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAuditWriter? _auditWriter;
+    private readonly ICurrentUser? _currentUser;
 
     public RoleService(
         RoleManager<ApplicationRole> roleManager,
         UserManager<ApplicationUser> userManager,
-        IAuditWriter? auditWriter = null)
+        IAuditWriter? auditWriter = null,
+        ICurrentUser? currentUser = null)
     {
         _roleManager = roleManager;
         _userManager = userManager;
         _auditWriter = auditWriter;
+        _currentUser = currentUser;
     }
 
     public async Task<IReadOnlyList<RoleDto>> GetRolesAsync(CancellationToken cancellationToken = default)
@@ -97,6 +102,18 @@ public class RoleService : IRoleService
             return Result<Guid>.Failure($"Role '{model.Name}' already exists.");
         }
 
+        var requested = model.Permissions?.Distinct().ToList() ?? [];
+        if (requested.Except(Permissions.All).Any())
+        {
+            return Result<Guid>.Failure("Unknown permission.");
+        }
+
+        var allowed = PrivilegeGuard.CanChangePermissions(_currentUser, requested);
+        if (allowed.IsFailure)
+        {
+            return Result<Guid>.Failure(allowed.Error.Message);
+        }
+
         var role = new ApplicationRole
         {
             Name = model.Name,
@@ -158,6 +175,21 @@ public class RoleService : IRoleService
         var currentPermissionClaims = existingClaims
             .Where(c => c.Type == PermissionClaimType)
             .ToList();
+
+        var requested = model.Permissions.ToHashSet();
+        if (requested.Except(Permissions.All).Any())
+        {
+            return Result.Failure("Unknown permission.");
+        }
+
+        // Both what is added and what is removed must be within the actor's own permissions.
+        var changed = requested.ToHashSet();
+        changed.SymmetricExceptWith(currentPermissionClaims.Select(c => c.Value));
+        var allowed = PrivilegeGuard.CanChangePermissions(_currentUser, changed);
+        if (allowed.IsFailure)
+        {
+            return allowed;
+        }
 
         var oldValues = new
         {
@@ -222,6 +254,12 @@ public class RoleService : IRoleService
         if (role == null)
         {
             return Result.Failure("Role not found.");
+        }
+
+        var allowed = await PrivilegeGuard.CanUseRoleAsync(_currentUser, _roleManager, role.Name!);
+        if (allowed.IsFailure)
+        {
+            return allowed;
         }
 
         var usersInRole = await _userManager.GetUsersInRoleAsync(role.Name!);

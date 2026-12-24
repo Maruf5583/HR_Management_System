@@ -40,7 +40,8 @@ public record ApprovalDetailsDto(
     int Year,
     decimal Entitled,
     decimal Used,
-    decimal Remaining
+    decimal Remaining,
+    bool HasDocument = false
 );
 
 public record GetPendingApprovalsQuery(
@@ -97,7 +98,7 @@ public class GetApprovalsHandler : IGetApprovalsHandler
             dbQuery = dbQuery.Where(lr => lr.EndDate <= query.ToDate.Value);
         }
 
-        var allEmployees = await _employeeLookup.GetActiveEmployeesDropdownAsync(cancellationToken);
+        var allEmployees = await _employeeLookup.GetAllEmployeesAsync(cancellationToken);
         var empMap = allEmployees.ToDictionary(e => e.EmployeeId, e => (e.EmployeeCode, e.FullName));
 
         if (!string.IsNullOrWhiteSpace(query.SearchTerm))
@@ -202,7 +203,8 @@ public class GetApprovalsHandler : IGetApprovalsHandler
             leaveYear,
             entitled,
             used,
-            remaining
+            remaining,
+            record.AttachmentKey != null
         );
     }
 

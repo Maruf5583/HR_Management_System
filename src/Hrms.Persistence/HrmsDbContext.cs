@@ -18,6 +18,8 @@ using Hrms.Settings.Application.Abstractions;
 using Hrms.Settings.Domain.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Hrms.Payroll.Application.Abstractions;
+using Hrms.Payroll.Domain.Entities;
 
 namespace Hrms.Persistence;
 
@@ -29,7 +31,8 @@ public class HrmsDbContext : IdentityDbContext<ApplicationUser, ApplicationRole,
     IAssetsDbContext,
     ILeaveDbContext,
     IAttendanceDbContext,
-    INotificationsDbContext
+    INotificationsDbContext,
+    IPayrollDbContext
 {
     private readonly AuditableEntityInterceptor? _auditableEntityInterceptor;
     private readonly AuditLogInterceptor? _auditLogInterceptor;
@@ -59,6 +62,7 @@ public class HrmsDbContext : IdentityDbContext<ApplicationUser, ApplicationRole,
         base.OnConfiguring(optionsBuilder);
     }
 
+    public DbSet<Payslip> Payslips => Set<Payslip>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<Designation> Designations => Set<Designation>();
     public DbSet<Grade> Grades => Set<Grade>();
@@ -116,6 +120,16 @@ public class HrmsDbContext : IdentityDbContext<ApplicationUser, ApplicationRole,
                 .HasForeignKey(a => a.EmployeeId)
                 .OnDelete(DeleteBehavior.NoAction)
                 .HasConstraintName("FK_AssetAssignments_Employees");
+        });
+
+        // Cross-module relation: AssetRequests.EmployeeId -> Employees.EmployeeId
+        builder.Entity<AssetRequest>(b =>
+        {
+            b.HasOne<Employee>()
+                .WithMany()
+                .HasForeignKey(r => r.EmployeeId)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FK_AssetRequests_Employees");
         });
 
         // Cross-module relation: LeaveBalances.EmployeeId -> Employees.EmployeeId

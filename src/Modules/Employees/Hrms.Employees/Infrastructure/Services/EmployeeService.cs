@@ -5,10 +5,12 @@ using Hrms.Employees.Application.Services;
 using Hrms.Employees.Domain.Entities;
 using Hrms.Employees.Domain.Enums;
 using Hrms.Employees.Domain.Services;
+using Hrms.Identity.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Employees.Infrastructure.Services;
 
@@ -23,11 +25,23 @@ public class EmployeeService : IEmployeeService
     private readonly IEmployeesDbContext _context;
     private readonly IFileStore _fileStore;
     private readonly IDataProtector _protector;
+    private readonly IClock _clock;
+    private const string UnreadableNid = "[Unable to decrypt NID]";
+
     private readonly IValidator<CreateEmployeeModel> _createValidator;
     private readonly IValidator<UpdateEmployeeModel> _updateValidator;
     private readonly IValidator<ChangeEmployeeStatusModel> _statusValidator;
 
+    private readonly ILogger<EmployeeService> _logger;
+
+    private readonly ICurrentUser _currentUser;
+    private readonly IIdentityService _identityService;
+
     public EmployeeService(
+        IClock clock,
+        ICurrentUser currentUser,
+        IIdentityService identityService,
+        ILogger<EmployeeService> logger,
         IEmployeeRepository repository,
         IDepartmentRepository deptRepository,
         IDesignationRepository desigRepository,
@@ -39,6 +53,10 @@ public class EmployeeService : IEmployeeService
         IValidator<UpdateEmployeeModel> updateValidator,
         IValidator<ChangeEmployeeStatusModel> statusValidator)
     {
+        _clock = clock;
+        _currentUser = currentUser;
+        _identityService = identityService;
+        _logger = logger;
         _repository = repository;
         _deptRepository = deptRepository;
         _desigRepository = desigRepository;
@@ -147,7 +165,7 @@ public class EmployeeService : IEmployeeService
             }
             catch
             {
-                decryptedNid = "[Unable to decrypt NID]";
+                decryptedNid = UnreadableNid;
             }
         }
 
@@ -265,7 +283,8 @@ public class EmployeeService : IEmployeeService
         catch (Exception ex)
         {
             await transaction.RollbackAsync(cancellationToken);
-            return Result<Guid>.Failure(new Error("Employee.CreateFailed", ex.Message));
+            _logger.LogError(ex, "Failed to create employee");
+            return Result<Guid>.Failure(new Error("Employee.CreateFailed", "The employee could not be saved. Please check the values and try again."));
         }
     }
 
@@ -303,6 +322,20 @@ public class EmployeeService : IEmployeeService
             }
         }
 
+        // Job and pay fields drive salary and approvals: nobody but an Admin edits their own.
+        if (_currentUser.IsActingOnSelf(employee.EmployeeId) &&
+            (employee.GradeId != model.GradeId || employee.DesignationId != model.DesignationId ||
+             employee.DepartmentId != model.DepartmentId || employee.JoinDate != model.JoinDate ||
+             employee.EmploymentType != model.EmploymentType))
+        {
+            return Result.Failure(new Error("Employee.SelfEdit", "You cannot change your own department, designation, grade, join date or employment type. Ask an Admin."));
+        }
+
+        if (employee.ExitDate.HasValue && model.JoinDate > employee.ExitDate.Value)
+        {
+            return Result.Failure(new Error("Employee.InvalidJoinDate", "Join date cannot be after the exit date."));
+        }
+
         // Concurrency check using RowVersion
         _context.Employees.Entry(employee).Property(e => e.RowVersion).OriginalValue = model.RowVersion;
 
@@ -322,7 +355,7 @@ public class EmployeeService : IEmployeeService
         employee.EmergencyContactPhone = string.IsNullOrWhiteSpace(model.EmergencyContactPhone) ? null : model.EmergencyContactPhone.Trim();
 
         // Update NID only if provided (can be edited only by authorized caller)
-        if (model.NidNumber != null)
+        if (model.NidNumber != null && model.NidNumber != UnreadableNid)
         {
             employee.NidNumberEncrypted = string.IsNullOrWhiteSpace(model.NidNumber)
                 ? null
@@ -358,6 +391,15 @@ public class EmployeeService : IEmployeeService
         if (!exitDateCheck.IsSuccess)
         {
             return Result.Failure(exitDateCheck.Error);
+        }
+
+        if (model.Status is EmployeeStatus.Resigned or EmployeeStatus.Terminated)
+        {
+            var exitCheck = await CheckMayExitAsync(employee.EmployeeId, cancellationToken);
+            if (exitCheck.IsFailure)
+            {
+                return exitCheck;
+            }
         }
 
         // Concurrency check
@@ -525,10 +567,13 @@ public class EmployeeService : IEmployeeService
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Employees are never hard-deleted: their attendance, leave, pay and audit history must survive.
+    /// "Delete" records the exit instead.
+    /// </summary>
     public async Task<Result> DeleteEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default)
     {
         var employee = await _context.Employees
-            .Include(e => e.BankDetails)
             .FirstOrDefaultAsync(e => e.EmployeeId == employeeId, cancellationToken);
 
         if (employee == null)
@@ -536,19 +581,37 @@ public class EmployeeService : IEmployeeService
             return Result.Failure(new Error("Employee.NotFound", "Employee not found."));
         }
 
-        try
+        var exitCheck = await CheckMayExitAsync(employeeId, cancellationToken);
+        if (exitCheck.IsFailure)
         {
-            _context.Employees.Remove(employee);
-            await _context.SaveChangesAsync(cancellationToken);
-            return Result.Success();
+            return exitCheck;
         }
-        catch (Exception)
+
+        if (employee.Status is not (EmployeeStatus.Resigned or EmployeeStatus.Terminated))
         {
-            // If relational constraints (e.g. attendance, audit, leaves) prevent physical deletion, gracefully mark Terminated
+            var today = _clock.TodayLocal;
             employee.Status = EmployeeStatus.Terminated;
-            employee.ExitDate = DateOnly.FromDateTime(DateTime.Today);
+            employee.ExitDate = today < employee.JoinDate ? employee.JoinDate : today;
             await _context.SaveChangesAsync(cancellationToken);
-            return Result.Success();
         }
+
+        return Result.Success();
+    }
+
+    /// <summary>Resigned or Terminated employees can no longer sign in, so guard who can do that to whom.</summary>
+    private async Task<Result> CheckMayExitAsync(Guid employeeId, CancellationToken cancellationToken)
+    {
+        if (_currentUser.EmployeeId == employeeId)
+        {
+            return Result.Failure(new Error("Employee.SelfExit", "You cannot resign or terminate your own record."));
+        }
+
+        if (!_currentUser.IsInRole("Admin") &&
+            await _identityService.IsAdminEmployeeAsync(employeeId, cancellationToken))
+        {
+            return Result.Failure(new Error("Employee.AdminExit", "Only an Admin can resign or terminate an administrator."));
+        }
+
+        return Result.Success();
     }
 }

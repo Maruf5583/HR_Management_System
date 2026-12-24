@@ -1,7 +1,7 @@
 @model PagedResult<LeaveBalanceItemDto>
 @{
     ViewData["Title"] = "Leave Balances";
-    int selectedYear = ViewBag.SelectedYear ?? DateTime.UtcNow.Year;
+    int selectedYear = ViewBag.SelectedYear ?? Hrms.Web.Infrastructure.SystemClock.Now.Year;
     ViewData["Subtitle"] = $"Overview of entitled, used, and remaining leave days per employee for year {selectedYear}";
     var leaveTypes = ViewBag.LeaveTypes as SelectList;
     var search = ViewBag.Search as string;
@@ -61,7 +61,7 @@
                     foreach (var lt in leaveTypes)
                     {
                         <li>
-                            <a class="dropdown-item @(lt.Selected ? "active" : "")" href="javascript:void(0)" onclick="setLeaveTypeFilter('@lt.Value')">
+                            <a class="dropdown-item @(lt.Selected ? "active" : "")" href="javascript:void(0)" onclick="setLeaveTypeFilter('@Js(lt.Value)')">
                                 <span>@lt.Text</span>
                                 @if (lt.Selected) { <i class="bi bi-check2"></i> }
                             </a>

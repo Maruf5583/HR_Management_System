@@ -33,7 +33,8 @@ public static class AttendanceStatusCalculator
         int breakMinutes,
         decimal halfDayHours,
         TimeZoneInfo timeZone,
-        bool isWorkdayComplete = true)
+        bool isWorkdayComplete = true,
+        bool isHalfDayLeave = false)
     {
         // Rule 1: Holiday or weekly-off day → Holiday or Weekend.
         // If both apply, attendance.holiday_priority decides which one wins.
@@ -61,6 +62,23 @@ public static class AttendanceStatusCalculator
                 LateMinutes: 0,
                 WorkedMinutes: 0,
                 ShiftVersionId: null
+            );
+        }
+
+        // A half-day leave keeps whatever was worked in the other half; lateness does not apply.
+        if (isOnLeave && isHalfDayLeave)
+        {
+            int halfDayWorked = 0;
+            if (checkInUtc.HasValue && checkOutUtc.HasValue && checkOutUtc.Value >= checkInUtc.Value)
+            {
+                halfDayWorked = Math.Max(0, (int)(checkOutUtc.Value - checkInUtc.Value).TotalMinutes - breakMinutes);
+            }
+
+            return new AttendanceCalculationResult(
+                Status: AttendanceStatus.HalfDay,
+                LateMinutes: 0,
+                WorkedMinutes: halfDayWorked,
+                ShiftVersionId: candidateShiftVersionId
             );
         }
 

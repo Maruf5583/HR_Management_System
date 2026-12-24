@@ -99,7 +99,7 @@
                 {
                     var isSelected = currentCategory == cat;
                     <li>
-                        <a class="dropdown-item @(isSelected ? "active" : "")" href="javascript:void(0)" onclick="setCategoryFilter('@cat')">
+                        <a class="dropdown-item @(isSelected ? "active" : "")" href="javascript:void(0)" onclick="setCategoryFilter('@Js(cat)')">
                             <span>@cat</span>
                             @if (isSelected) { <i class="bi bi-check2 ms-auto"></i> }
                         </a>
@@ -131,7 +131,7 @@
                 {
                     var isSelected = currentStatus == st;
                     <li>
-                        <a class="dropdown-item @(isSelected ? "active" : "")" href="javascript:void(0)" onclick="setStatusFilter('@st')">
+                        <a class="dropdown-item @(isSelected ? "active" : "")" href="javascript:void(0)" onclick="setStatusFilter('@Js(st)')">
                             <span>@st</span>
                             @if (isSelected) { <i class="bi bi-check2 ms-auto"></i> }
                         </a>
@@ -215,7 +215,7 @@
 
                         <tr class="asset-row" style="cursor: pointer;"
                             data-search="@item.Name.ToLowerInvariant() @item.AssetTag.ToLowerInvariant() @(item.SerialNumber?.ToLowerInvariant() ?? "") @(item.CurrentEmployeeName?.ToLowerInvariant() ?? "") @(item.CurrentEmployeeCode?.ToLowerInvariant() ?? "")"
-                            onclick="showAssetDrawer('@item.Name', '@item.AssetTag', '@(item.SerialNumber ?? "-")', '@item.Category', '@item.Condition', '@item.Status', '@(item.CurrentEmployeeName ?? "-")', '@(item.CurrentEmployeeCode ?? "-")', '@(item.AssignedAtUtc?.ToString("yyyy-MM-dd") ?? "-")', '@detailsUrl', '@editUrl', '@(item.Status == AssetStatus.Available ? assignUrl : returnUrl)', '@(item.Status == AssetStatus.Available ? "Assign" : "Return")')">
+                            onclick="showAssetDrawer('@Js(item.Name)', '@Js(item.AssetTag)', '@Js(item.SerialNumber ?? "-")', '@Js(item.Category)', '@Js(item.Condition)', '@Js(item.Status)', '@Js(item.CurrentEmployeeName ?? "-")', '@Js(item.CurrentEmployeeCode ?? "-")', '@Js(item.AssignedAtUtc?.ToCompanyTime().ToString("yyyy-MM-dd") ?? "-")', '@Js(detailsUrl)', '@Js(editUrl)', '@Js(item.Status == AssetStatus.Available ? assignUrl : returnUrl)', '@Js(item.Status == AssetStatus.Available ? "Assign" : "Return")')">
                             
                             <td class="ps-3 py-2.5">
                                 <div>
@@ -288,7 +288,7 @@
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 py-1" style="border-radius: 10px; min-width: 140px; z-index: 1060;">
                                         <li>
                                             <button type="button" class="dropdown-item py-1.5 small d-flex align-items-center gap-2"
-                                                    onclick="showAssetDrawer('@item.Name', '@item.AssetTag', '@(item.SerialNumber ?? "-")', '@item.Category', '@item.Condition', '@item.Status', '@(item.CurrentEmployeeName ?? "-")', '@(item.CurrentEmployeeCode ?? "-")', '@(item.AssignedAtUtc?.ToString("yyyy-MM-dd") ?? "-")', '@detailsUrl', '@editUrl', '@(item.Status == AssetStatus.Available ? assignUrl : returnUrl)', '@(item.Status == AssetStatus.Available ? "Assign" : "Return")')">
+                                                    onclick="showAssetDrawer('@Js(item.Name)', '@Js(item.AssetTag)', '@Js(item.SerialNumber ?? "-")', '@Js(item.Category)', '@Js(item.Condition)', '@Js(item.Status)', '@Js(item.CurrentEmployeeName ?? "-")', '@Js(item.CurrentEmployeeCode ?? "-")', '@Js(item.AssignedAtUtc?.ToCompanyTime().ToString("yyyy-MM-dd") ?? "-")', '@Js(detailsUrl)', '@Js(editUrl)', '@Js(item.Status == AssetStatus.Available ? assignUrl : returnUrl)', '@Js(item.Status == AssetStatus.Available ? "Assign" : "Return")')">
                                                 <i class="bi bi-eye text-muted"></i>
                                                 <span>Quick Drawer</span>
                                             </button>

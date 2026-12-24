@@ -1,6 +1,6 @@
 @{
     ViewData["Title"] = "Start New Leave Year";
-    int defaultYear = ViewBag.DefaultYear ?? DateTime.UtcNow.Year;
+    int defaultYear = ViewBag.DefaultYear ?? Hrms.Web.Infrastructure.SystemClock.Now.Year;
 }
 
 <div class="row justify-content-center">

@@ -116,7 +116,7 @@
                             <td>
                                 <partial name="_StatusChip" model="@statusStr" />
                             </td>
-                            <td class="text-muted small">@dept.CreatedAtUtc.ToString("dd MMM yyyy")</td>
+                            <td class="text-muted small">@dept.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy")</td>
                             <td class="text-end pe-4">
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-sm btn-light border-0 px-2 py-1 text-muted" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
@@ -136,8 +136,9 @@
                                             </a>
                                         </li>
                                         <li><hr class="dropdown-divider my-1"></li>
+                                        <partial name="_ToggleStatusItem" model="(@dept.Id, @dept.Status == Hrms.Employees.Domain.Enums.EntityStatus.Active)" />
                                         <li>
-                                            <form asp-action="Delete" asp-route-id="@dept.Id" method="post" data-confirm="Are you sure you want to delete department <strong>'@dept.Name'</strong>? This action cannot be undone." data-confirm-title="Delete Department" data-confirm-btn="Delete Department">
+                                            <form asp-action="Delete" asp-route-id="@dept.Id" method="post" data-confirm="Are you sure you want to delete department '@dept.Name'? This action cannot be undone." data-confirm-title="Delete Department" data-confirm-btn="Delete Department">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="dropdown-item py-1.5 small text-danger d-flex align-items-center gap-2">
                                                     <i class="bi bi-trash"></i>
@@ -180,11 +181,11 @@
                                                     <dd class="col-sm-7 fw-semibold text-dark tabular-nums">@dept.EmployeeCount staff members</dd>
 
                                                     <dt class="col-sm-5 text-muted">Created Date:</dt>
-                                                    <dd class="col-sm-7 text-dark">@dept.CreatedAtUtc.ToString("dd MMMM yyyy, hh:mm tt")</dd>
+                                                    <dd class="col-sm-7 text-dark">@dept.CreatedAtUtc.ToCompanyTime().ToString("dd MMMM yyyy, hh:mm tt")</dd>
                                                 </dl>
                                             </div>
                                             <div class="modal-footer border-top py-2 d-flex justify-content-between">
-                                                <form asp-action="Delete" asp-route-id="@dept.Id" method="post" class="d-inline" data-confirm="Are you sure you want to delete department <strong>'@dept.Name'</strong>? This action cannot be undone." data-confirm-title="Delete Department" data-confirm-btn="Delete Department">
+                                                <form asp-action="Delete" asp-route-id="@dept.Id" method="post" class="d-inline" data-confirm="Are you sure you want to delete department '@dept.Name'? This action cannot be undone." data-confirm-title="Delete Department" data-confirm-btn="Delete Department">
                                                     @Html.AntiForgeryToken()
                                                     <button type="submit" class="btn btn-outline-danger btn-sm">
                                                         <i class="bi bi-trash me-1"></i> Delete
@@ -235,7 +236,7 @@
                         </div>
                         <div>
                             <h6 class="fw-semibold text-dark mb-0">@dept.Name</h6>
-                            <span class="text-muted small" style="font-size: 0.75rem;">Created @dept.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+                            <span class="text-muted small" style="font-size: 0.75rem;">Created @dept.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy")</span>
                         </div>
                     </div>
                     <div class="dropdown">
@@ -256,8 +257,9 @@
                                 </a>
                             </li>
                             <li><hr class="dropdown-divider my-1"></li>
+                            <partial name="_ToggleStatusItem" model="(@dept.Id, @dept.Status == Hrms.Employees.Domain.Enums.EntityStatus.Active)" />
                             <li>
-                                <form asp-action="Delete" asp-route-id="@dept.Id" method="post" data-confirm="Are you sure you want to delete department <strong>'@dept.Name'</strong>? This action cannot be undone." data-confirm-title="Delete Department" data-confirm-btn="Delete Department">
+                                <form asp-action="Delete" asp-route-id="@dept.Id" method="post" data-confirm="Are you sure you want to delete department '@dept.Name'? This action cannot be undone." data-confirm-title="Delete Department" data-confirm-btn="Delete Department">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="dropdown-item py-1.5 small text-danger d-flex align-items-center gap-2">
                                         <i class="bi bi-trash"></i>

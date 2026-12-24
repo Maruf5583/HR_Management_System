@@ -112,6 +112,11 @@ public class AssetService : IAssetService
             return transitionValidation;
         }
 
+        if (command.Condition == AssetCondition.Damaged && command.Status == AssetStatus.Available)
+        {
+            return Result.Failure(new Error("Asset.Damaged", "A damaged asset cannot be Available. Mark it In Repair or Retired."));
+        }
+
         // Set concurrency token
         _dbContext.Assets.Entry(asset).Property(a => a.RowVersion).OriginalValue = command.RowVersion;
 
@@ -196,6 +201,16 @@ public class AssetService : IAssetService
         if (returnValidation.IsFailure)
         {
             return returnValidation;
+        }
+
+        if (command.ReturnedCondition == AssetCondition.Damaged && command.TargetStatus == AssetStatus.Available)
+        {
+            return Result.Failure(new Error("Asset.Damaged", "A damaged asset cannot go back as Available. Choose In Repair or Retired."));
+        }
+
+        if (command.TargetStatus == AssetStatus.Assigned)
+        {
+            return Result.Failure(new Error("Asset.InvalidStatus", "A returned asset cannot stay Assigned."));
         }
 
         activeAssignment!.MarkReturned(command.ReturnedAtUtc, _currentUser.UserId, command.Note);

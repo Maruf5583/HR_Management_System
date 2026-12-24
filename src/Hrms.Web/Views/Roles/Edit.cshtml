@@ -136,7 +136,7 @@
                                     </div>
                                     @if (!Model.IsAdminRole)
                                     {
-                                        <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" style="font-size: 0.76rem;" onclick="toggleCategory('@category.Key')">
+                                        <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" style="font-size: 0.76rem;" onclick="toggleCategory('@Js(category.Key)')">
                                             Toggle
                                         </button>
                                     }

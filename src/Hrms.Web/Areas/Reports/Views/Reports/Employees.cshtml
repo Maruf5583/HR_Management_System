@@ -68,7 +68,7 @@
                                     {
                                         var isSel = Model.Filter.DepartmentId.HasValue && Model.Filter.DepartmentId.Value.ToString() == dept.Value;
                                         <li>
-                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterDeptId', '@dept.Value', '@dept.Text', 'repDeptBtnText')">
+                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterDeptId', '@Js(dept.Value)', '@Js(dept.Text)', 'repDeptBtnText')">
                                                 <span>@dept.Text</span>
                                                 @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                             </a>
@@ -110,7 +110,7 @@
                                     {
                                         var isSel = Model.Filter.DesignationId.HasValue && Model.Filter.DesignationId.Value.ToString() == des.Value;
                                         <li>
-                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterDesigId', '@des.Value', '@des.Text', 'repDesigBtnText')">
+                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterDesigId', '@Js(des.Value)', '@Js(des.Text)', 'repDesigBtnText')">
                                                 <span>@des.Text</span>
                                                 @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                             </a>
@@ -148,7 +148,7 @@
                             {
                                 var isSel = Model.Filter.EmploymentType == et;
                                 <li>
-                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterEmpTypeId', '@et', '@et', 'repEmpTypeBtnText')">
+                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterEmpTypeId', '@Js(et)', '@Js(et)', 'repEmpTypeBtnText')">
                                         <span>@et</span>
                                         @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                     </a>
@@ -184,7 +184,7 @@
                             {
                                 var isSel = Model.Filter.Status == st;
                                 <li>
-                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterEmpStatusId', '@st', '@st', 'repEmpStatusBtnText')">
+                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterEmpStatusId', '@Js(st)', '@Js(st)', 'repEmpStatusBtnText')">
                                         <span>@st</span>
                                         @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                     </a>

@@ -21,7 +21,8 @@ public record EmployeeLookupDto(
     Guid EmployeeId,
     string EmployeeCode,
     string FullName,
-    string? Email
+    string? Email,
+    DateOnly? JoinDate = null
 );
 
 public interface IEmployeeLookup
@@ -31,4 +32,7 @@ public interface IEmployeeLookup
     Task<string?> GetPhotoKeyAsync(Guid employeeId, CancellationToken cancellationToken = default);
     Task<string?> GetPhotoKeyForUserAsync(Guid? employeeId, string? email, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EmployeeLookupDto>> GetActiveEmployeesDropdownAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Everyone, including people who have left: for naming rows in history lists.</summary>
+    Task<IReadOnlyList<EmployeeLookupDto>> GetAllEmployeesAsync(CancellationToken cancellationToken = default);
 }

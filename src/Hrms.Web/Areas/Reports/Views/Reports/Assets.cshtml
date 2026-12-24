@@ -61,7 +61,7 @@
                             {
                                 var isSel = Model.Filter.Category == cat;
                                 <li>
-                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterCategoryId', '@cat', '@cat', 'repCategoryBtnText')">
+                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterCategoryId', '@Js(cat)', '@Js(cat)', 'repCategoryBtnText')">
                                         <span>@cat</span>
                                         @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                     </a>
@@ -97,7 +97,7 @@
                             {
                                 var isSel = Model.Filter.Status == st;
                                 <li>
-                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterStatusId', '@st', '@st', 'repStatusBtnText')">
+                                    <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterStatusId', '@Js(st)', '@Js(st)', 'repStatusBtnText')">
                                         <span>@st</span>
                                         @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                     </a>
@@ -137,7 +137,7 @@
                                     {
                                         var isSel = Model.Filter.DepartmentId.HasValue && Model.Filter.DepartmentId.Value.ToString() == dept.Value;
                                         <li>
-                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterDeptId', '@dept.Value', '@dept.Text', 'repDeptBtnText')">
+                                            <a class="dropdown-item @(isSel ? "active" : "")" href="javascript:void(0)" onclick="selectSearchableReportFilter('filterDeptId', '@Js(dept.Value)', '@Js(dept.Text)', 'repDeptBtnText')">
                                                 <span>@dept.Text</span>
                                                 @if (isSel) { <i class="bi bi-check2 ms-auto"></i> }
                                             </a>
@@ -282,7 +282,7 @@
                                     }
                                 </td>
                                 <td class="pe-4 py-2.5 small text-muted">
-                                    @(a.AssignedAtUtc?.ToString("yyyy-MM-dd") ?? "-")
+                                    @(a.AssignedAtUtc?.ToCompanyTime().ToString("yyyy-MM-dd") ?? "-")
                                 </td>
                             </tr>
                         }

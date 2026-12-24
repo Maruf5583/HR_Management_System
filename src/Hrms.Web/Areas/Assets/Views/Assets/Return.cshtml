@@ -38,7 +38,7 @@
                         </div>
                         <div>
                             <div class="fw-bold text-dark font-monospace">@Model.AssetTag - @Model.AssetName</div>
-                            <small class="text-muted">Currently held by: <strong>@Model.AssignedEmployeeName</strong> (Since @Model.AssignedAtUtc.ToString("dd MMM yyyy"))</small>
+                            <small class="text-muted">Currently held by: <strong>@Model.AssignedEmployeeName</strong> (Since @Model.AssignedAtUtc.ToCompanyTime().ToString("dd MMM yyyy"))</small>
                         </div>
                     </div>
                 </div>

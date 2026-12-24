@@ -31,6 +31,8 @@ public static class LeaveModule
         services.AddScoped<ILeaveYearHelper, LeaveYearHelper>();
         services.AddScoped<ILeaveDaysCalculator, LeaveDaysCalculator>();
         services.AddScoped<ILeaveQuery, LeaveQueryService>();
+        services.AddScoped<ILeaveBalanceInitializer, LeaveBalanceInitializer>();
+        services.AddScoped<Hrms.Calendar.Contracts.ICalendarChangeListener, LeaveCalendarChangeListener>();
 
         // Handlers
         services.AddScoped<ICreateLeaveTypeHandler, CreateLeaveTypeHandler>();

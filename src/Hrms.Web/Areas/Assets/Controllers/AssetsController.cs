@@ -59,7 +59,7 @@ public class AssetsController : Controller
     {
         return View(new CreateAssetViewModel
         {
-            PurchaseDate = DateOnly.FromDateTime(_clock.UtcNow)
+            PurchaseDate = _clock.TodayLocal
         });
     }
 

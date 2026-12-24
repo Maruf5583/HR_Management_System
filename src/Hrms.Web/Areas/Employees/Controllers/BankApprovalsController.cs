@@ -31,7 +31,7 @@ public class BankApprovalsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(Guid id, string? reviewRemarks, string? returnUrl = null)
+    public async Task<IActionResult> Approve(Guid id, long version, string? reviewRemarks, string? returnUrl = null)
     {
         if (!_currentUser.UserId.HasValue)
         {
@@ -40,7 +40,7 @@ public class BankApprovalsController : Controller
         }
 
         var result = await _bankDetailService.ReviewRequestAsync(
-            new ReviewBankDetailModel(id, true, reviewRemarks),
+            new ReviewBankDetailModel(id, true, reviewRemarks, version),
             _currentUser.UserId.Value
         );
 
@@ -63,7 +63,7 @@ public class BankApprovalsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reject(Guid id, string? reviewRemarks, string? returnUrl = null)
+    public async Task<IActionResult> Reject(Guid id, long version, string? reviewRemarks, string? returnUrl = null)
     {
         if (!_currentUser.UserId.HasValue)
         {
@@ -72,7 +72,7 @@ public class BankApprovalsController : Controller
         }
 
         var result = await _bankDetailService.ReviewRequestAsync(
-            new ReviewBankDetailModel(id, false, reviewRemarks),
+            new ReviewBankDetailModel(id, false, reviewRemarks, version),
             _currentUser.UserId.Value
         );
 

@@ -43,9 +43,24 @@ public class MonthlyController : Controller
             Month = result.Month,
             DaysInMonth = result.DaysInMonth,
             SearchTerm = search,
-            Employees = result.Employees
+            Employees = result.Employees,
+            NonWorkingDays = result.NonWorkingDays
         };
 
         return View(viewModel);
+    }
+
+    [Authorize(Policy = Permissions.Attendance.ViewAll)]
+    [HttpGet]
+    public async Task<IActionResult> Export(int? year, int? month, string? search)
+    {
+        var today = _clock.TodayLocal;
+        var report = await _monthlyAttendanceHandler.HandleAsync(
+            new GetMonthlyAttendanceQuery(year ?? today.Year, month is >= 1 and <= 12 ? month.Value : today.Month, search));
+
+        return File(
+            Hrms.Web.Infrastructure.MonthlyAttendanceExport.Create(report),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"attendance-{report.Year}-{report.Month:00}.xlsx");
     }
 }

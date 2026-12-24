@@ -81,7 +81,7 @@
                 @foreach (LeaveRecordStatus st in Enum.GetValues(typeof(LeaveRecordStatus)))
                 {
                     <li>
-                        <a class="dropdown-item @(currentStatus == st ? "active" : "")" href="javascript:void(0)" onclick="setStatusFilter('@st')">
+                        <a class="dropdown-item @(currentStatus == st ? "active" : "")" href="javascript:void(0)" onclick="setStatusFilter('@Js(st)')">
                             <span>@st</span>
                             @if (currentStatus == st) { <i class="bi bi-check2"></i> }
                         </a>
@@ -114,7 +114,7 @@
                     foreach (var lt in leaveTypes)
                     {
                         <li>
-                            <a class="dropdown-item @(lt.Selected ? "active" : "")" href="javascript:void(0)" onclick="setLeaveTypeFilter('@lt.Value')">
+                            <a class="dropdown-item @(lt.Selected ? "active" : "")" href="javascript:void(0)" onclick="setLeaveTypeFilter('@Js(lt.Value)')">
                                 <span>@lt.Text</span>
                                 @if (lt.Selected) { <i class="bi bi-check2"></i> }
                             </a>

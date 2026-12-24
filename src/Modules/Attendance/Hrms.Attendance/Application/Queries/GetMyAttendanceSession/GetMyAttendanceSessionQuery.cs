@@ -1,5 +1,7 @@
 using Hrms.Attendance.Application.Abstractions;
+using Hrms.Attendance.Application.Services;
 using Hrms.Calendar.Contracts;
+using Hrms.Leave.Contracts;
 using Hrms.Shared.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,11 +50,15 @@ public class GetMyAttendanceSessionHandler : IGetMyAttendanceSessionHandler
     private readonly ICalendarQuery _calendarQuery;
     private readonly IClock _clock;
 
+    private readonly ILeaveQuery _leaveQuery;
+
     public GetMyAttendanceSessionHandler(
         IAttendanceDbContext context,
         ICalendarQuery calendarQuery,
-        IClock clock)
+        IClock clock,
+        ILeaveQuery leaveQuery)
     {
+        _leaveQuery = leaveQuery;
         _context = context;
         _calendarQuery = calendarQuery;
         _clock = clock;
@@ -60,7 +66,7 @@ public class GetMyAttendanceSessionHandler : IGetMyAttendanceSessionHandler
 
     public async Task<MyAttendanceSessionDto> HandleAsync(GetMyAttendanceSessionQuery query, CancellationToken cancellationToken = default)
     {
-        var today = _clock.TodayLocal;
+        var today = await ActiveWorkDate.ResolveAsync(_context, _calendarQuery, _clock, query.EmployeeId, cancellationToken);
         var nowUtc = _clock.UtcNow;
         var nowLocal = _clock.ToLocal(nowUtc);
 
@@ -170,6 +176,23 @@ public class GetMyAttendanceSessionHandler : IGetMyAttendanceSessionHandler
             clockInBlockedReason = "No scheduled shift found for today.";
         }
 
+        if (canClockIn)
+        {
+            if (await _calendarQuery.IsHolidayAsync(today, cancellationToken))
+            {
+                (canClockIn, clockInBlockedReason) = (false, "Today is a company holiday.");
+            }
+            else if (!await _calendarQuery.IsWorkingDayAsync(today, cancellationToken))
+            {
+                (canClockIn, clockInBlockedReason) = (false, "Today is your weekly off day.");
+            }
+            else if (!await _leaveQuery.IsHalfDayLeaveAsync(query.EmployeeId, today, cancellationToken) &&
+                     await _leaveQuery.IsOnLeaveAsync(query.EmployeeId, today, cancellationToken))
+            {
+                (canClockIn, clockInBlockedReason) = (false, "You are on approved leave today.");
+            }
+        }
+
         int workedMins = day?.WorkedMinutes ?? 0;
         if (hasClockedIn && !hasClockedOut)
         {
@@ -202,7 +225,7 @@ public class GetMyAttendanceSessionHandler : IGetMyAttendanceSessionHandler
             ShiftName: shift?.ShiftName ?? "Default Shift",
             ShiftStart: shift?.StartTime,
             ShiftEnd: shift?.EndTime,
-            GraceMinutes: shift?.GraceMinutes > 0 ? shift.GraceMinutes : 15,
+            GraceMinutes: shift?.GraceMinutes ?? 0,
             StatusBadge: statusBadge,
             ShiftHasEnded: shiftHasEnded,
             WorkedMinutesToday: workedMins,

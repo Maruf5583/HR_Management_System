@@ -1,9 +1,12 @@
 using Hrms.Attendance.Application.Abstractions;
 using Hrms.Attendance.Domain.Entities;
 using Hrms.Attendance.Domain.Enums;
+using Hrms.Attendance.Domain.Services;
 using Hrms.Calendar.Contracts;
 using Hrms.Identity.Contracts;
+using Hrms.Leave.Contracts;
 using Hrms.Notifications.Contracts;
+using Hrms.Settings.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
@@ -30,13 +33,20 @@ public class ReviewAttendanceCorrectionHandler : IReviewAttendanceCorrectionHand
     private readonly INotificationSender _notificationSender;
     private readonly IClock _clock;
 
+    private readonly ILeaveQuery _leaveQuery;
+    private readonly ISettingsReader _settingsReader;
+
     public ReviewAttendanceCorrectionHandler(
+        ILeaveQuery leaveQuery,
+        ISettingsReader settingsReader,
         IAttendanceDbContext context,
         ICalendarQuery calendarQuery,
         IIdentityService identityService,
         INotificationSender notificationSender,
         IClock clock)
     {
+        _leaveQuery = leaveQuery;
+        _settingsReader = settingsReader;
         _context = context;
         _calendarQuery = calendarQuery;
         _identityService = identityService;
@@ -59,54 +69,62 @@ public class ReviewAttendanceCorrectionHandler : IReviewAttendanceCorrectionHand
             return Result.Failure(Error.Conflict("This request has already been processed."));
         }
 
-        var nowUtc = _clock.UtcNow;
-        request.ReviewedByUserId = command.ReviewedByUserId;
-        request.ReviewedAtUtc = nowUtc;
-        request.ReviewRemarks = command.Remarks;
-
         var employeeUserId = await _identityService.GetUserIdByEmployeeIdAsync(request.EmployeeId, cancellationToken);
         if (employeeUserId.HasValue && employeeUserId.Value == command.ReviewedByUserId)
         {
             return Result.Failure(Error.Validation("You cannot approve or reject your own attendance regularization request. An independent HR manager or Administrator must review it."));
         }
 
+        if (command.Remarks?.Length > 500)
+        {
+            return Result.Failure(Error.Validation("Remarks cannot exceed 500 characters."));
+        }
+
+        request.ReviewedByUserId = command.ReviewedByUserId;
+        request.ReviewedAtUtc = _clock.UtcNow;
+        request.ReviewRemarks = command.Remarks?.Trim();
+
         if (command.Approve)
         {
             request.Status = AttendanceRequestStatus.Approved;
 
             var shift = await _calendarQuery.GetShiftForEmployeeAsync(request.EmployeeId, request.WorkDate, cancellationToken);
-            var checkInLocal = _clock.ToLocal(request.RequestedCheckInUtc);
-
-            int graceMinutes = shift?.GraceMinutes > 0 ? shift.GraceMinutes : 15;
-            int lateMinutes = 0;
-            var status = AttendanceStatus.Present;
-
-            if (shift != null)
-            {
-                var shiftStart = shift.StartTime;
-                var graceCutoff = shiftStart.Add(TimeSpan.FromMinutes(graceMinutes));
-                if (checkInLocal.TimeOfDay > graceCutoff)
-                {
-                    status = AttendanceStatus.Late;
-                    lateMinutes = (int)Math.Max(0, (checkInLocal.TimeOfDay - graceCutoff).TotalMinutes);
-                }
-            }
-
-            int workedMinutes = 0;
-            if (request.RequestedCheckOutUtc.HasValue && request.RequestedCheckOutUtc.Value >= request.RequestedCheckInUtc)
-            {
-                int totalElapsed = (int)(request.RequestedCheckOutUtc.Value - request.RequestedCheckInUtc).TotalMinutes;
-                int breakMins = shift?.BreakMinutes ?? 0;
-                workedMinutes = Math.Max(0, totalElapsed - breakMins);
-
-                if (workedMinutes < 240 && status == AttendanceStatus.Present)
-                {
-                    status = AttendanceStatus.HalfDay;
-                }
-            }
-
             var day = await _context.AttendanceDays
                 .FirstOrDefaultAsync(a => a.EmployeeId == request.EmployeeId && a.WorkDate == request.WorkDate, cancellationToken);
+
+            // A correction that only supplies the check-in must not erase a recorded check-out.
+            var checkOutUtc = request.RequestedCheckOutUtc
+                ?? (day?.CheckOutUtc >= request.RequestedCheckInUtc ? day.CheckOutUtc : null);
+
+            var isHoliday = await _calendarQuery.IsHolidayAsync(request.WorkDate, cancellationToken);
+            var isWorkingDay = await _calendarQuery.IsWorkingDayAsync(request.WorkDate, cancellationToken);
+            var isOnLeave = await _leaveQuery.IsOnLeaveAsync(request.EmployeeId, request.WorkDate, cancellationToken);
+            var isHalfDayLeave = isOnLeave && await _leaveQuery.IsHalfDayLeaveAsync(request.EmployeeId, request.WorkDate, cancellationToken);
+            var tzId = await _settingsReader.GetStringAsync(SettingKeys.CompanyTimezone, cancellationToken) ?? "Asia/Dhaka";
+
+            // Same rules as the daily sheet, so approval cannot turn a holiday, weekend or leave into Present.
+            var calc = AttendanceStatusCalculator.Calculate(
+                workDate: request.WorkDate,
+                isHoliday: isHoliday,
+                isWeeklyOff: !isWorkingDay,
+                holidayPriority: await _settingsReader.GetStringAsync(SettingKeys.AttendanceHolidayPriority, cancellationToken) ?? "Holiday",
+                isOnLeave: isOnLeave,
+                checkInUtc: request.RequestedCheckInUtc,
+                checkOutUtc: checkOutUtc,
+                candidateShiftVersionId: shift?.ShiftVersionId,
+                shiftStartTime: shift?.StartTime,
+                graceMinutes: shift?.GraceMinutes ?? 0,
+                breakMinutes: shift?.BreakMinutes ?? 0,
+                halfDayHours: await _settingsReader.GetDecimalAsync(SettingKeys.AttendanceHalfDayHours, cancellationToken),
+                timeZone: TimeZoneInfo.FindSystemTimeZoneById(tzId),
+                isWorkdayComplete: request.WorkDate < _clock.TodayLocal || checkOutUtc.HasValue,
+                isHalfDayLeave: isHalfDayLeave);
+
+            var note = $"Regularized: {request.Reason}";
+            if (note.Length > 500)
+            {
+                note = note[..500];
+            }
 
             if (day == null)
             {
@@ -114,27 +132,18 @@ public class ReviewAttendanceCorrectionHandler : IReviewAttendanceCorrectionHand
                 {
                     AttendanceDayId = Guid.NewGuid(),
                     EmployeeId = request.EmployeeId,
-                    WorkDate = request.WorkDate,
-                    ShiftVersionId = shift?.ShiftVersionId,
-                    CheckInUtc = request.RequestedCheckInUtc,
-                    CheckOutUtc = request.RequestedCheckOutUtc,
-                    LateMinutes = lateMinutes,
-                    WorkedMinutes = workedMinutes,
-                    Status = status,
-                    Note = $"Regularized: {request.Reason}"
+                    WorkDate = request.WorkDate
                 };
                 _context.AttendanceDays.Add(day);
             }
-            else
-            {
-                day.ShiftVersionId = shift?.ShiftVersionId;
-                day.CheckInUtc = request.RequestedCheckInUtc;
-                day.CheckOutUtc = request.RequestedCheckOutUtc;
-                day.LateMinutes = lateMinutes;
-                day.WorkedMinutes = workedMinutes;
-                day.Status = status;
-                day.Note = $"Regularized: {request.Reason}";
-            }
+
+            day.ShiftVersionId = calc.ShiftVersionId;
+            day.CheckInUtc = request.RequestedCheckInUtc;
+            day.CheckOutUtc = checkOutUtc;
+            day.LateMinutes = calc.LateMinutes;
+            day.WorkedMinutes = calc.WorkedMinutes;
+            day.Status = calc.Status;
+            day.Note = note;
 
             if (employeeUserId.HasValue)
             {

@@ -8,6 +8,8 @@ using Hrms.Leave.Domain.Enums;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.LeaveRecords;
 
@@ -58,7 +60,10 @@ public class RecordDirectLeaveHandler : IRecordDirectLeaveHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<RecordDirectLeaveHandler> _logger;
+
     public RecordDirectLeaveHandler(
+        ILogger<RecordDirectLeaveHandler> logger,
         ILeaveDbContext context,
         ILeaveRecordRepository recordRepository,
         ILeaveBalanceRepository balanceRepository,
@@ -70,6 +75,7 @@ public class RecordDirectLeaveHandler : IRecordDirectLeaveHandler
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _recordRepository = recordRepository;
         _balanceRepository = balanceRepository;
@@ -84,9 +90,15 @@ public class RecordDirectLeaveHandler : IRecordDirectLeaveHandler
 
     public async Task<Result<Guid>> HandleAsync(RecordDirectLeaveCommand command, CancellationToken cancellationToken = default)
     {
+        // HR cannot grant leave to themselves; they apply like everyone else.
+        if (_currentUser.IsActingOnSelf(command.EmployeeId))
+        {
+            return Result<Guid>.Failure("You cannot record leave for yourself. Apply for leave and let another reviewer approve it.");
+        }
+
         // 1. Employee must be active
         var emp = await _employeeLookup.GetBasicInfoAsync(command.EmployeeId, cancellationToken);
-        if (emp == null || !string.Equals(emp.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        if (emp == null || emp.Status is not ("Active" or "OnNotice"))
         {
             return Result<Guid>.Failure("Employee not found or is not active.");
         }
@@ -102,6 +114,12 @@ public class RecordDirectLeaveHandler : IRecordDirectLeaveHandler
             return Result<Guid>.Failure("Half-day leave must start and end on the same date.");
         }
 
+        if (await _yearHelper.GetLeaveYearAsync(command.StartDate, cancellationToken) !=
+            await _yearHelper.GetLeaveYearAsync(command.EndDate, cancellationToken))
+        {
+            return Result<Guid>.Failure("A leave record cannot span two leave years. Record one for each year.");
+        }
+
         var leaveType = await _typeRepository.GetByIdAsync(command.LeaveTypeId, cancellationToken);
         if (leaveType == null || leaveType.Status != LeaveTypeStatus.Active)
         {
@@ -113,7 +131,7 @@ public class RecordDirectLeaveHandler : IRecordDirectLeaveHandler
 
         return await strategy.ExecuteAsync(async () =>
         {
-            await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var tx = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             try
             {
                 // 3. Overlap check with Pending or Approved records
@@ -195,7 +213,8 @@ public class RecordDirectLeaveHandler : IRecordDirectLeaveHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result<Guid>.Failure($"Failed to record leave: {ex.Message}");
+                _logger.LogError(ex, "Failed to record leave");
+                return Result<Guid>.Failure("Failed to record leave. Please try again.");
             }
         });
     }

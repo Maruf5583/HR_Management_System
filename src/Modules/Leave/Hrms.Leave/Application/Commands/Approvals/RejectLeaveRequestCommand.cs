@@ -4,6 +4,7 @@ using Hrms.Leave.Domain.Enums;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hrms.Leave.Application.Commands.Approvals;
 
@@ -32,12 +33,16 @@ public class RejectLeaveRequestHandler : IRejectLeaveRequestHandler
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
+    private readonly ILogger<RejectLeaveRequestHandler> _logger;
+
     public RejectLeaveRequestHandler(
+        ILogger<RejectLeaveRequestHandler> logger,
         ILeaveDbContext context,
         ILeaveRecordRepository recordRepository,
         ICurrentUser currentUser,
         IClock clock)
     {
+        _logger = logger;
         _context = context;
         _recordRepository = recordRepository;
         _currentUser = currentUser;
@@ -97,7 +102,8 @@ public class RejectLeaveRequestHandler : IRejectLeaveRequestHandler
             catch (Exception ex)
             {
                 await tx.RollbackAsync(cancellationToken);
-                return Result.Failure($"Failed to reject leave request: {ex.Message}");
+                _logger.LogError(ex, "Failed to reject leave request");
+                return Result.Failure("Failed to reject leave request. Please try again.");
             }
         });
     }

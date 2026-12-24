@@ -1,0 +1,38 @@
+@model IReadOnlyList<PayslipDto>
+@{
+    ViewData["Title"] = "My Payslips";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="ps-3">Month</th>
+                    <th class="text-end">Base salary</th>
+                    <th class="text-end">Deductions</th>
+                    <th class="text-end">Net pay</th>
+                    <th class="text-end pe-3">Payslip</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted py-5">No payslip has been published for you yet.</td></tr>
+                }
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td class="ps-3 fw-semibold">@p.Month.ToString("MMMM yyyy")</td>
+                        <td class="text-end">@p.BaseSalary.ToString("N2")</td>
+                        <td class="text-end">@((p.LeaveCut + p.OtherDeductions).ToString("N2"))</td>
+                        <td class="text-end fw-bold">@p.NetPay.ToString("N2")</td>
+                        <td class="text-end pe-3">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@p.PayslipId" target="_blank">View / Print</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

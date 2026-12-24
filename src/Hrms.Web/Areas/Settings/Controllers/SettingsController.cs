@@ -19,8 +19,9 @@ public class SettingsController : Controller
     private readonly IValidator<UpdateSettingsCommand> _validator;
     private readonly IWebHostEnvironment _environment;
 
-    private static readonly string[] AllowedLogoExtensions = { ".png", ".jpg", ".jpeg", ".svg", ".webp" };
-    private static readonly string[] AllowedFaviconExtensions = { ".ico", ".png", ".svg" };
+    // No SVG: it can carry script, and these files are served from our own origin.
+    private static readonly string[] AllowedLogoExtensions = { ".png", ".jpg", ".jpeg", ".webp" };
+    private static readonly string[] AllowedFaviconExtensions = { ".ico", ".png" };
 
     public SettingsController(
         ISettingsService settingsService,
@@ -75,15 +76,8 @@ public class SettingsController : Controller
         var settings = await _settingsService.GetAllSettingsAsync(cancellationToken);
         var dict = settings.ToDictionary(s => s.SettingKey, s => s);
 
-        if (dict.TryGetValue(SettingKeys.CompanyLogo, out var cl) && !string.IsNullOrWhiteSpace(cl.ValueText))
-        {
-            var relativePath = cl.ValueText.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-            var fullPath = Path.Combine(_environment.WebRootPath, relativePath);
-            if (System.IO.File.Exists(fullPath))
-            {
-                try { System.IO.File.Delete(fullPath); } catch { /* ignore */ }
-            }
-        }
+        dict.TryGetValue(SettingKeys.CompanyLogo, out var cl);
+        DeleteBrandingFile(cl?.ValueText);
 
         var command = new UpdateSettingsCommand(
             dict.TryGetValue(SettingKeys.CompanyName, out var cn) ? cn.ValueText : string.Empty,
@@ -109,15 +103,8 @@ public class SettingsController : Controller
         var settings = await _settingsService.GetAllSettingsAsync(cancellationToken);
         var dict = settings.ToDictionary(s => s.SettingKey, s => s);
 
-        if (dict.TryGetValue(SettingKeys.CompanyFavicon, out var cf) && !string.IsNullOrWhiteSpace(cf.ValueText))
-        {
-            var relativePath = cf.ValueText.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-            var fullPath = Path.Combine(_environment.WebRootPath, relativePath);
-            if (System.IO.File.Exists(fullPath))
-            {
-                try { System.IO.File.Delete(fullPath); } catch { /* ignore */ }
-            }
-        }
+        dict.TryGetValue(SettingKeys.CompanyFavicon, out var cf);
+        DeleteBrandingFile(cf?.ValueText);
 
         var command = new UpdateSettingsCommand(
             dict.TryGetValue(SettingKeys.CompanyName, out var cn) ? cn.ValueText : string.Empty,
@@ -139,6 +126,12 @@ public class SettingsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(SettingsViewModel model, CancellationToken cancellationToken)
     {
+        // The stored file paths come from the database, never from the form.
+        var current = (await _settingsService.GetAllSettingsAsync(cancellationToken))
+            .ToDictionary(s => s.SettingKey, s => s.ValueText);
+        model.CompanyLogo = current.GetValueOrDefault(SettingKeys.CompanyLogo);
+        model.CompanyFavicon = current.GetValueOrDefault(SettingKeys.CompanyFavicon);
+
         // 1. Process Logo File
         string? logoPath = model.CompanyLogo;
         if (model.RemoveLogo)
@@ -150,13 +143,19 @@ public class SettingsController : Controller
             var ext = Path.GetExtension(model.LogoFile.FileName).ToLowerInvariant();
             if (!AllowedLogoExtensions.Contains(ext))
             {
-                ModelState.AddModelError(nameof(model.LogoFile), "Logo must be a valid image file (.png, .jpg, .jpeg, .svg, .webp).");
+                ModelState.AddModelError(nameof(model.LogoFile), "Logo must be a valid image file (.png, .jpg, .jpeg, .webp).");
                 return View("Index", model);
             }
 
             if (model.LogoFile.Length > 2 * 1024 * 1024)
             {
                 ModelState.AddModelError(nameof(model.LogoFile), "Logo file size cannot exceed 2 MB.");
+                return View("Index", model);
+            }
+
+            if (!await HasImageSignatureAsync(model.LogoFile, ext, cancellationToken))
+            {
+                ModelState.AddModelError(nameof(model.LogoFile), "The logo file content does not match its type.");
                 return View("Index", model);
             }
 
@@ -187,13 +186,19 @@ public class SettingsController : Controller
             var ext = Path.GetExtension(model.FaviconFile.FileName).ToLowerInvariant();
             if (!AllowedFaviconExtensions.Contains(ext))
             {
-                ModelState.AddModelError(nameof(model.FaviconFile), "Favicon must be a valid icon file (.ico, .png, .svg).");
+                ModelState.AddModelError(nameof(model.FaviconFile), "Favicon must be a valid icon file (.ico, .png).");
                 return View("Index", model);
             }
 
             if (model.FaviconFile.Length > 512 * 1024)
             {
                 ModelState.AddModelError(nameof(model.FaviconFile), "Favicon file size cannot exceed 512 KB.");
+                return View("Index", model);
+            }
+
+            if (!await HasImageSignatureAsync(model.FaviconFile, ext, cancellationToken))
+            {
+                ModelState.AddModelError(nameof(model.FaviconFile), "The favicon file content does not match its type.");
                 return View("Index", model);
             }
 
@@ -242,7 +247,40 @@ public class SettingsController : Controller
             return View("Index", model);
         }
 
+        Hrms.Web.Infrastructure.SystemClock.UseTimeZone(command.CompanyTimezone);
         TempData["SuccessMessage"] = "System settings and branding updated successfully.";
         return RedirectToAction(nameof(Index));
     }
+
+    /// <summary>Deletes a file only when it sits directly inside wwwroot/uploads/branding.</summary>
+    private void DeleteBrandingFile(string? storedPath)
+    {
+        if (string.IsNullOrWhiteSpace(storedPath)) return;
+
+        var folder = Path.GetFullPath(Path.Combine(_environment.WebRootPath, "uploads", "branding"));
+        var fullPath = Path.GetFullPath(Path.Combine(folder, Path.GetFileName(storedPath)));
+        if (storedPath != $"/uploads/branding/{Path.GetFileName(fullPath)}" || !System.IO.File.Exists(fullPath)) return;
+
+        try { System.IO.File.Delete(fullPath); }
+        catch (IOException) { /* the file stays; the setting is still cleared */ }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static async Task<bool> HasImageSignatureAsync(IFormFile file, string extension, CancellationToken cancellationToken)
+    {
+        var header = new byte[12];
+        await using var stream = file.OpenReadStream();
+        var read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellationToken);
+        return MatchesSignature(header.AsSpan(0, read), extension);
+    }
+
+    private static bool MatchesSignature(ReadOnlySpan<byte> bytes, string extension)
+        => extension switch
+        {
+            ".png" => bytes.StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }),
+            ".jpg" or ".jpeg" => bytes.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF }),
+            ".webp" => bytes.Length >= 12 && bytes.StartsWith("RIFF"u8) && bytes.Slice(8, 4).SequenceEqual("WEBP"u8),
+            ".ico" => bytes.StartsWith(new byte[] { 0x00, 0x00, 0x01, 0x00 }),
+            _ => false
+        };
 }

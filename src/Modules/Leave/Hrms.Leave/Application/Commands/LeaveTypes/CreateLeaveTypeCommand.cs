@@ -43,11 +43,15 @@ public class CreateLeaveTypeHandler : ICreateLeaveTypeHandler
     private readonly ILeaveTypeRepository _repository;
     private readonly ICurrentUser _currentUser;
 
+    private readonly IValidator<CreateLeaveTypeCommand> _validator;
+
     public CreateLeaveTypeHandler(
+        IValidator<CreateLeaveTypeCommand> validator,
         ILeaveDbContext context,
         ILeaveTypeRepository repository,
         ICurrentUser currentUser)
     {
+        _validator = validator;
         _context = context;
         _repository = repository;
         _currentUser = currentUser;
@@ -55,6 +59,12 @@ public class CreateLeaveTypeHandler : ICreateLeaveTypeHandler
 
     public async Task<Result<Guid>> HandleAsync(CreateLeaveTypeCommand command, CancellationToken cancellationToken = default)
     {
+        var validation = await _validator.ValidateAsync(command, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Result<Guid>.Failure(validation.Errors[0].ErrorMessage);
+        }
+
         if (await _repository.ExistsByNameAsync(command.Name, cancellationToken: cancellationToken))
         {
             return Result<Guid>.Failure($"Leave type with name '{command.Name}' already exists.");

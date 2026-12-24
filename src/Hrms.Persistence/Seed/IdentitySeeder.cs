@@ -18,6 +18,20 @@ public class IdentitySeeder
 {
     private const string PermissionClaimType = "permission";
 
+    // Records which permissions added after V1 were already granted to the default roles,
+    // so that one an Admin removes later is not granted again on the next start.
+    private const string OfferedPermissionsKey = "seed.offered_permissions";
+
+    private static readonly HashSet<string> BaselinePermissions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "employees.view", "employees.manage", "employees.view_nid", "employees.view_own",
+        "attendance.view_own", "attendance.view_all", "attendance.manage",
+        "shifts.manage", "shifts.view_own", "holidays.view",
+        "leave.view_own", "leave.view_all", "leave.manage", "leave.apply", "leave.approve",
+        "payroll.view_own", "payroll.view_all", "payroll.generate", "payroll.publish",
+        "assets.view_own", "assets.manage", "reports.view"
+    };
+
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly HrmsDbContext _dbContext;
@@ -38,12 +52,20 @@ public class IdentitySeeder
         _logger = logger;
     }
 
-    public async Task SeedAsync()
+    /// <param name="includeDemoData">Sample HR and Employee accounts, for local development only.</param>
+    public async Task SeedAsync(bool includeDemoData = false)
     {
         await SeedSettingsAsync();
         await SeedRolesAsync();
-        await SeedUsersAsync();
-        await SeedEmployeesAndLinkUsersAsync();
+        await SeedUserAsync("Admin", ApplicationRole.AdminRoleName);
+
+        if (includeDemoData)
+        {
+            await SeedUserAsync("Hr", ApplicationRole.HrRoleName);
+            await SeedUserAsync("Employee", ApplicationRole.EmployeeRoleName);
+            await SeedDemoEmployeesAsync();
+        }
+
         await SeedWorkingDaysAsync();
     }
 
@@ -56,8 +78,15 @@ public class IdentitySeeder
             (Name: ApplicationRole.EmployeeRoleName, Description: "Company Employee", Permissions: Permissions.EmployeeDefault)
         };
 
+        var offeredSetting = await _dbContext.Settings.FirstOrDefaultAsync(s => s.SettingKey == OfferedPermissionsKey);
+        var offered = (offeredSetting?.ValueText ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var newlyOffered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var (name, description, permissions) in systemRoles)
         {
+            var isNewRole = false;
             var role = await _roleManager.FindByNameAsync(name);
             if (role == null)
             {
@@ -75,6 +104,7 @@ public class IdentitySeeder
                         name, string.Join("; ", createResult.Errors.Select(e => e.Description)));
                     continue;
                 }
+                isNewRole = true;
             }
             else
             {
@@ -93,78 +123,95 @@ public class IdentitySeeder
 
             foreach (var permission in permissions)
             {
-                if (!existingClaimValues.Contains(permission))
+                // Admin is locked and always holds everything. The other roles keep what
+                // the Admin ticked; only permissions that are new to the system are added.
+                var isNewPermission = !BaselinePermissions.Contains(permission) && !offered.Contains(permission);
+                if (isNewPermission && name != ApplicationRole.AdminRoleName)
+                {
+                    newlyOffered.Add(permission);
+                }
+
+                var grant = isNewRole || name == ApplicationRole.AdminRoleName || isNewPermission;
+                if (grant && !existingClaimValues.Contains(permission))
                 {
                     await _roleManager.AddClaimAsync(role, new Claim(PermissionClaimType, permission));
                 }
             }
         }
+
+        if (newlyOffered.Count > 0)
+        {
+            offered.UnionWith(newlyOffered);
+            if (offeredSetting == null)
+            {
+                offeredSetting = new Setting
+                {
+                    SettingId = Guid.NewGuid(),
+                    SettingKey = OfferedPermissionsKey,
+                    Description = "Internal: permissions already granted to the default roles"
+                };
+                _dbContext.Settings.Add(offeredSetting);
+            }
+            offeredSetting.ValueText = string.Join(',', offered.Order());
+            offeredSetting.UpdatedAtUtc = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync();
+        }
     }
 
-    private async Task SeedUsersAsync()
+    /// <summary>
+    /// Creates the first account of a role. Email and password come from configuration
+    /// (user-secrets or environment variables); there are no built-in passwords.
+    /// Nothing happens once any user holds the role, so renaming the account is safe.
+    /// </summary>
+    private async Task SeedUserAsync(string configName, string role)
     {
-        var seedUsers = new[]
+        if ((await _userManager.GetUsersInRoleAsync(role)).Count > 0)
         {
-            (
-                Email: _configuration["Seed:AdminEmail"] ?? "admin@hrms.local",
-                Password: _configuration["Seed:AdminPassword"] ?? "Admin@123456",
-                Role: ApplicationRole.AdminRoleName
-            ),
-            (
-                Email: _configuration["Seed:HrEmail"] ?? "hr@hrms.local",
-                Password: _configuration["Seed:HrPassword"] ?? "Hr@123456",
-                Role: ApplicationRole.HrRoleName
-            ),
-            (
-                Email: _configuration["Seed:EmployeeEmail"] ?? "employee@hrms.local",
-                Password: _configuration["Seed:EmployeePassword"] ?? "Employee@123456",
-                Role: ApplicationRole.EmployeeRoleName
-            )
-        };
+            return;
+        }
 
-        foreach (var (email, password, role) in seedUsers)
+        var email = _configuration[$"Seed:{configName}Email"];
+        var password = _configuration[$"Seed:{configName}Password"];
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-            {
-                continue;
-            }
+            _logger.LogWarning("No {Role} user exists and Seed:{Name}Email / Seed:{Name}Password are not configured, so none was created.",
+                role, configName, configName);
+            return;
+        }
 
-            var existingUser = await _userManager.FindByEmailAsync(email);
-            if (existingUser != null)
-            {
-                if (!await _userManager.IsInRoleAsync(existingUser, role))
-                {
-                    await _userManager.AddToRoleAsync(existingUser, role);
-                }
-                continue;
-            }
-
-            var user = new ApplicationUser
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null)
+        {
+            user = new ApplicationUser
             {
                 UserName = email,
                 Email = email,
                 EmailConfirmed = true,
                 Status = UserStatus.Active,
-                LockoutEnabled = true,
-                EmployeeId = null
+                LockoutEnabled = true
             };
 
             var result = await _userManager.CreateAsync(user, password);
-            if (result.Succeeded)
+            if (!result.Succeeded)
             {
-                await _userManager.AddToRoleAsync(user, role);
-                _logger.LogInformation("Successfully created and seeded user: {Email} ({Role})", email, role);
-            }
-            else
-            {
-                _logger.LogError("Failed to create seed user {Email}: {Errors}",
-                    email, string.Join("; ", result.Errors.Select(e => e.Description)));
+                _logger.LogError("Failed to create seed user for role {Role}: {Errors}",
+                    role, string.Join("; ", result.Errors.Select(e => e.Description)));
+                return;
             }
         }
+
+        await _userManager.AddToRoleAsync(user, role);
+        _logger.LogInformation("Seeded the first {Role} user.", role);
     }
 
-    private async Task SeedEmployeesAndLinkUsersAsync()
+    private async Task SeedDemoEmployeesAsync()
     {
+        // Sample data for an empty database only.
+        if (await _dbContext.Employees.AnyAsync())
+        {
+            return;
+        }
+
         // 1. Seed or retrieve organizational hierarchy
         var adminDept = await _dbContext.Departments.FirstOrDefaultAsync(d => d.Name == "Executive Management");
         if (adminDept == null)

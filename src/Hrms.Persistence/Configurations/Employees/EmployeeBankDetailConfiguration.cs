@@ -61,8 +61,10 @@ public class EmployeeBankDetailConfiguration : IEntityTypeConfiguration<Employee
             .HasDefaultValueSql("SYSUTCDATETIME()")
             .IsRequired();
 
+        // Also guards against the request being edited while it is being approved
         builder.Property(b => b.UpdatedAtUtc)
-            .HasColumnType("datetime2(3)");
+            .HasColumnType("datetime2(3)")
+            .IsConcurrencyToken();
 
         builder.HasIndex(b => b.EmployeeId)
             .HasDatabaseName("IX_EmployeeBankDetails_EmployeeId");

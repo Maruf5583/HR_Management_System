@@ -19,7 +19,8 @@ public record BankDetailDto(
     bool IsActive,
     DateTime CreatedAtUtc,
     DateTime? ReviewedAtUtc,
-    string? ReviewRemarks
+    string? ReviewRemarks,
+    long Version
 );
 
 public record EmployeeBankProfileDto(
@@ -41,5 +42,6 @@ public record SubmitBankDetailModel(
 public record ReviewBankDetailModel(
     Guid EmployeeBankDetailId,
     bool IsApproved,
-    string? ReviewRemarks
+    string? ReviewRemarks,
+    long Version
 );

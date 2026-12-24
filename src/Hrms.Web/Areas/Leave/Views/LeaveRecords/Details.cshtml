@@ -69,6 +69,12 @@
                         <div class="p-3 bg-light rounded-3 text-secondary">
                             @(string.IsNullOrWhiteSpace(Model.Reason) ? "No reason specified." : Model.Reason)
                         </div>
+                        @if (Model.HasDocument)
+                        {
+                            <a class="btn btn-sm btn-outline-primary mt-2" asp-area="Leave" asp-controller="Documents" asp-action="Download" asp-route-id="@Model.LeaveRecordId">
+                                <i class="bi bi-paperclip"></i> Download supporting document
+                            </a>
+                        }
                     </div>
                 </div>
 
@@ -79,7 +85,7 @@
                     <div class="row g-3">
                         <div class="col-sm-6">
                             <label class="text-muted small d-block">Reviewed At</label>
-                            <span class="fw-semibold text-dark">@(Model.ReviewedAtUtc.HasValue ? Model.ReviewedAtUtc.Value.ToString("dd MMM yyyy hh:mm tt UTC") : "-")</span>
+                            <span class="fw-semibold text-dark">@(Model.ReviewedAtUtc.HasValue ? Model.ReviewedAtUtc.Value.ToCompanyTime().ToString("dd MMM yyyy hh:mm tt") : "-")</span>
                         </div>
                         <div class="col-sm-6">
                             <label class="text-muted small d-block">Reviewed By User ID</label>

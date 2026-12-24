@@ -39,7 +39,7 @@ public class AssignShiftViewModel
     public Guid ShiftId { get; set; }
 
     [Required(ErrorMessage = "Effective from date is required")]
-    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly EffectiveFrom { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today;
 
     public DateOnly? EffectiveTo { get; set; }
 
@@ -65,7 +65,7 @@ public class TransferShiftViewModel
     public Guid NewShiftId { get; set; }
 
     [Required(ErrorMessage = "Effective from date is required")]
-    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+    public DateOnly EffectiveFrom { get; set; } = Hrms.Web.Infrastructure.SystemClock.Today.AddDays(1);
 
     public IReadOnlyList<ShiftDto> AvailableShifts { get; set; } = new List<ShiftDto>();
 }

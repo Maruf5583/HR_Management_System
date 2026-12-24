@@ -36,7 +36,7 @@
                 @foreach (var desig in designations)
                 {
                     <li>
-                        <a class="dropdown-item" href="javascript:void(0)" onclick="setDesigFilter('@desig.Text', '@desig.Text', this)">
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="setDesigFilter('@Js(desig.Text)', '@Js(desig.Text)', this)">
                             <span>@desig.Text</span>
                         </a>
                     </li>
@@ -142,7 +142,7 @@
                             <td>
                                 <partial name="_StatusChip" model="@statusStr" />
                             </td>
-                            <td class="text-muted small">@item.CreatedAtUtc.ToString("dd MMM yyyy")</td>
+                            <td class="text-muted small">@item.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy")</td>
                             <td class="text-end pe-4">
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-sm btn-light border-0 px-2 py-1 text-muted" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions">
@@ -162,8 +162,9 @@
                                             </a>
                                         </li>
                                         <li><hr class="dropdown-divider my-1"></li>
+                                        <partial name="_ToggleStatusItem" model="(@item.Id, @item.Status == Hrms.Employees.Domain.Enums.EntityStatus.Active)" />
                                         <li>
-                                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" data-confirm="Are you sure you want to delete grade <strong>'@item.Code'</strong>? This action cannot be undone." data-confirm-title="Delete Grade" data-confirm-btn="Delete Grade">
+                                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" data-confirm="Are you sure you want to delete grade '@item.Code'? This action cannot be undone." data-confirm-title="Delete Grade" data-confirm-btn="Delete Grade">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="dropdown-item py-1.5 small text-danger d-flex align-items-center gap-2">
                                                     <i class="bi bi-trash"></i>
@@ -214,11 +215,11 @@
                                                     <dd class="col-sm-7 fw-semibold text-dark">@item.EmployeeCount active staff</dd>
 
                                                     <dt class="col-sm-5 text-muted">Created Date:</dt>
-                                                    <dd class="col-sm-7 text-dark">@item.CreatedAtUtc.ToString("dd MMMM yyyy, hh:mm tt")</dd>
+                                                    <dd class="col-sm-7 text-dark">@item.CreatedAtUtc.ToCompanyTime().ToString("dd MMMM yyyy, hh:mm tt")</dd>
                                                 </dl>
                                             </div>
                                             <div class="modal-footer border-top py-2 d-flex justify-content-between">
-                                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" data-confirm="Are you sure you want to delete grade <strong>'@item.Code'</strong>? This action cannot be undone." data-confirm-title="Delete Grade" data-confirm-btn="Delete Grade">
+                                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" data-confirm="Are you sure you want to delete grade '@item.Code'? This action cannot be undone." data-confirm-title="Delete Grade" data-confirm-btn="Delete Grade">
                                                     @Html.AntiForgeryToken()
                                                     <button type="submit" class="btn btn-outline-danger btn-sm">
                                                         <i class="bi bi-trash me-1"></i> Delete Grade

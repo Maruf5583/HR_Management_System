@@ -1,4 +1,5 @@
 using Hrms.Leave.Application.Abstractions;
+using Hrms.Leave.Application.Services;
 using Hrms.Leave.Contracts;
 using Hrms.Leave.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -9,9 +10,21 @@ public class LeaveQueryService : ILeaveQuery
 {
     private readonly ILeaveDbContext _context;
 
-    public LeaveQueryService(ILeaveDbContext context)
+    private readonly ILeaveDaysCalculator _daysCalculator;
+
+    public LeaveQueryService(ILeaveDbContext context, ILeaveDaysCalculator daysCalculator)
     {
+        _daysCalculator = daysCalculator;
         _context = context;
+    }
+
+    public async Task<LeaveDocumentRef?> GetDocumentAsync(Guid leaveRecordId, CancellationToken cancellationToken = default)
+    {
+        return await _context.LeaveRecords
+            .AsNoTracking()
+            .Where(lr => lr.LeaveRecordId == leaveRecordId && lr.AttachmentKey != null)
+            .Select(lr => new LeaveDocumentRef(lr.EmployeeId, lr.AttachmentKey!))
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<bool> IsOnLeaveAsync(Guid employeeId, DateOnly date, CancellationToken cancellationToken = default)
@@ -20,6 +33,17 @@ public class LeaveQueryService : ILeaveQuery
             .AsNoTracking()
             .AnyAsync(lr => lr.EmployeeId == employeeId &&
                             lr.Status == LeaveRecordStatus.Approved &&
+                            lr.StartDate <= date &&
+                            lr.EndDate >= date, cancellationToken);
+    }
+
+    public async Task<bool> IsHalfDayLeaveAsync(Guid employeeId, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        return await _context.LeaveRecords
+            .AsNoTracking()
+            .AnyAsync(lr => lr.EmployeeId == employeeId &&
+                            lr.Status == LeaveRecordStatus.Approved &&
+                            lr.IsHalfDay &&
                             lr.StartDate <= date &&
                             lr.EndDate >= date, cancellationToken);
     }
@@ -80,11 +104,10 @@ public class LeaveQueryService : ILeaveQuery
             }
             else
             {
-                // Prorate working days in month
-                var cur = r.StartDate < monthStart ? monthStart : r.StartDate;
-                var max = r.EndDate > monthEnd ? monthEnd : r.EndDate;
-                int days = max.DayNumber - cur.DayNumber + 1;
-                totalDays += days;
+                // Only the working days that fall inside this month
+                var from = r.StartDate < monthStart ? monthStart : r.StartDate;
+                var to = r.EndDate > monthEnd ? monthEnd : r.EndDate;
+                totalDays += await _daysCalculator.CalculateTotalDaysAsync(from, to, r.IsHalfDay, cancellationToken);
             }
         }
 

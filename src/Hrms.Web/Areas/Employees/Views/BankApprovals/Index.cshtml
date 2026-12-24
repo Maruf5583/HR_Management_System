@@ -35,7 +35,7 @@
                 @foreach (var bank in distinctBanks)
                 {
                     <li>
-                        <a class="dropdown-item" href="javascript:void(0)" onclick="setBankFilter('@bank', '@bank', this)">
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="setBankFilter('@Js(bank)', '@Js(bank)', this)">
                             <span>@bank</span>
                         </a>
                     </li>
@@ -126,14 +126,15 @@
                                     }
                                 </td>
                                 <td>
-                                    <div class="small fw-medium text-dark">@item.CreatedAtUtc.ToString("dd MMM yyyy")</div>
-                                    <small class="text-muted">@item.CreatedAtUtc.ToString("hh:mm tt")</small>
+                                    <div class="small fw-medium text-dark">@item.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy")</div>
+                                    <small class="text-muted">@item.CreatedAtUtc.ToCompanyTime().ToString("hh:mm tt")</small>
                                 </td>
                                 <td class="text-end pe-4">
                                     <div class="d-flex justify-content-end gap-2">
-                                        <form asp-action="Approve" method="post" class="d-inline" data-confirm="Are you sure you want to approve bank details for <strong>'@item.EmployeeName'</strong>?" data-confirm-title="Approve Bank Details" data-confirm-btn="Approve Details">
+                                        <form asp-action="Approve" method="post" class="d-inline" data-confirm="Are you sure you want to approve bank details for '@item.EmployeeName'?" data-confirm-title="Approve Bank Details" data-confirm-btn="Approve Details">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@item.EmployeeBankDetailId" />
+                                            <input type="hidden" name="version" value="@item.Version" />
                                             <button type="submit" class="btn btn-sm btn-success px-3 fw-semibold shadow-xs">
                                                 <i class="bi bi-check-lg me-1"></i> Approve
                                             </button>
@@ -150,6 +151,7 @@
                                                 <form asp-action="Reject" method="post">
                                                     @Html.AntiForgeryToken()
                                                     <input type="hidden" name="id" value="@item.EmployeeBankDetailId" />
+                                                    <input type="hidden" name="version" value="@item.Version" />
                                                     <div class="modal-header border-bottom py-3">
                                                         <h5 class="modal-title fw-bold text-danger">
                                                             <i class="bi bi-exclamation-triangle-fill me-2"></i>Reject Bank Details Submission

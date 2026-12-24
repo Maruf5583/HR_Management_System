@@ -304,6 +304,11 @@
         }
     }
 
+    // Audit values are whatever users typed, so they are escaped before they go into innerHTML.
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function openAuditDetails(id) {
         if (!auditModalInstance) return;
 
@@ -338,7 +343,7 @@
             else if (actionUpper === 'DELETE' || actionUpper === 'REMOVE_PHOTO') badgeClass = 'bg-danger-subtle text-danger';
             else if (actionUpper === 'STATUS_CHANGE') badgeClass = 'bg-warning-subtle text-warning';
             else if (actionUpper === 'LOGIN' || actionUpper === 'LOGOUT') badgeClass = 'bg-primary-subtle text-primary';
-            document.getElementById('modalActionBadge').innerHTML = `<span class="badge ${badgeClass} border">${data.action}</span>`;
+            document.getElementById('modalActionBadge').innerHTML = `<span class="badge ${badgeClass} border">${escapeHtml(data.action)}</span>`;
 
             // Populate Changes Table
             const oldObj = safeParseJson(data.oldValues) || {};
@@ -352,11 +357,11 @@
                 if (typeof rawVal === 'string') {
                     const cleanKey = rawVal.trim();
                     if (resolvedNames[cleanKey]) {
-                        return `<span class="fw-bold text-dark">${resolvedNames[cleanKey]}</span> <small class="text-muted font-monospace d-block">(${cleanKey})</small>`;
+                        return `<span class="fw-bold text-dark">${escapeHtml(resolvedNames[cleanKey])}</span> <small class="text-muted font-monospace d-block">(${escapeHtml(cleanKey)})</small>`;
                     }
-                    return rawVal;
+                    return escapeHtml(rawVal);
                 }
-                return JSON.stringify(rawVal);
+                return escapeHtml(JSON.stringify(rawVal));
             }
 
             const allKeys = Array.from(new Set([...Object.keys(oldObj), ...Object.keys(newObj)])).sort();
@@ -383,7 +388,7 @@
                     const row = document.createElement('tr');
                     if (rowClass) row.className = rowClass;
                     row.innerHTML = `
-                        <td class="font-monospace fw-semibold">${key}</td>
+                        <td class="font-monospace fw-semibold">${escapeHtml(key)}</td>
                         <td class="font-monospace small ${isRemoved ? 'text-danger fw-bold' : ''}">${oldVal}</td>
                         <td class="font-monospace small ${isAdded ? 'text-success fw-bold' : ''}">${newVal}</td>
                     `;

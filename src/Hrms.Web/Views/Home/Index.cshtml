@@ -116,6 +116,27 @@
     </div>
 
     <!-- Charts -->
+    @if (Model.PayrollStatus is { } payroll)
+    {
+        <div class="panel mb-3">
+            <div class="panel-head">
+                <h2 class="panel-title">Payroll: @payroll.Month.ToString("MMMM yyyy")</h2>
+                <a class="small" asp-area="Payroll" asp-controller="Payslips" asp-action="Index">Open payroll</a>
+            </div>
+            <div class="panel-body">
+                @if (payroll.Drafts + payroll.Published == 0)
+                {
+                    <span class="text-muted">Not generated yet.</span>
+                }
+                else
+                {
+                    <span class="badge bg-warning-subtle text-warning-emphasis me-2">@payroll.Drafts draft</span>
+                    <span class="badge bg-success-subtle text-success">@payroll.Published published</span>
+                }
+            </div>
+        </div>
+    }
+
     <div class="row g-3 mb-3">
         <div class="col-xl-8">
             <div class="panel">
@@ -296,6 +317,15 @@
 }
 else if (!Model.IsManagementDashboard && Model.EmployeeDashboard != null)
 {
+    @if (Model.LatestPayslip is { } slip)
+    {
+        <div class="panel mb-3">
+            <div class="panel-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-receipt me-2 text-primary"></i>Latest payslip: <strong>@slip.Month.ToString("MMMM yyyy")</strong>, net pay <strong>@slip.NetPay.ToString("N2")</strong></span>
+                <a class="btn btn-sm btn-outline-primary" asp-area="Payroll" asp-controller="Payslips" asp-action="Details" asp-route-id="@slip.PayslipId" target="_blank">View</a>
+            </div>
+        </div>
+    }
     <partial name="_EmployeeDashboard" model="Model.EmployeeDashboard" />
 }
 else
@@ -334,7 +364,7 @@ else
     @if (Model.IsManagementDashboard && Model.ManagementDashboard != null)
     {
         var charts = Model.ManagementDashboard;
-        <script src="https://cdn.jsdelivr.net/npm/apexcharts@@3.54.1/dist/apexcharts.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/apexcharts@@3.54.1/dist/apexcharts.min.js" integrity="sha256-VvsSKf53yMxm8x6hJb6p7TejhAyXtmoj5EyFHP9xeys=" crossorigin="anonymous"></script>
         <script>
             (function () {
                 const monthly = @Json.Serialize(charts.MonthlyAttendance);

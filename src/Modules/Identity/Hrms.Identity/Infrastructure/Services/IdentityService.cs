@@ -33,4 +33,21 @@ public class IdentityService : IIdentityService
             .FirstOrDefaultAsync(u => u.EmployeeId == employeeId, cancellationToken);
         return user?.Id;
     }
+
+    public async Task<bool> IsAdminEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default)
+    {
+        var users = await _userManager.Users
+            .Where(u => u.EmployeeId == employeeId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var user in users)
+        {
+            if (await _userManager.IsInRoleAsync(user, Domain.Entities.ApplicationRole.AdminRoleName))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

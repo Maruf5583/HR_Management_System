@@ -3,9 +3,11 @@ using Hrms.Employees.Application.Services;
 using Hrms.Employees.Domain.Enums;
 using Hrms.Identity.Application.Models;
 using Hrms.Identity.Application.Services;
+using Hrms.Leave.Contracts;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Constants;
 using Hrms.Web.Areas.Employees.Models;
+using Hrms.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -22,6 +24,8 @@ public class EmployeesController : Controller
     private readonly IRoleService _roleService;
     private readonly IBankDetailService _bankDetailService;
     private readonly ICurrentUser _currentUser;
+    private readonly ILeaveBalanceInitializer _leaveBalances;
+    private readonly Hrms.Assets.Contracts.IAssetLookup _assetLookup;
 
     public EmployeesController(
         IEmployeeService employeeService,
@@ -30,8 +34,12 @@ public class EmployeesController : Controller
         IUserService userService,
         IRoleService roleService,
         IBankDetailService bankDetailService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        ILeaveBalanceInitializer leaveBalances,
+        Hrms.Assets.Contracts.IAssetLookup assetLookup)
     {
+        _assetLookup = assetLookup;
+        _leaveBalances = leaveBalances;
         _employeeService = employeeService;
         _departmentService = departmentService;
         _designationService = designationService;
@@ -39,6 +47,16 @@ public class EmployeesController : Controller
         _roleService = roleService;
         _bankDetailService = bankDetailService;
         _currentUser = currentUser;
+    }
+
+    private async Task WarnAboutUnreturnedAssetsAsync(Guid employeeId)
+    {
+        var assets = await _assetLookup.GetEmployeeAssignedAssetsAsync(employeeId);
+        if (assets.Count > 0)
+        {
+            TempData["WarningMessage"] =
+                $"Collect {assets.Count} company asset(s) still assigned to this person: {string.Join(", ", assets.Select(a => a.AssetTag))}.";
+        }
     }
 
     [HttpGet]
@@ -119,7 +137,7 @@ public class EmployeesController : Controller
             DepartmentOptions = departments.Where(d => d.Status == EntityStatus.Active)
                 .Select(d => new SelectListItem(d.Name, d.Id.ToString())),
             CanViewNid = _currentUser.HasPermission(Permissions.Employees.ViewNid),
-            CreateUserAccount = true,
+            CreateUserAccount = _currentUser.HasPermission(Permissions.Users.Manage),
             UserRole = "Employee"
         };
 
@@ -132,6 +150,12 @@ public class EmployeesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(EmployeeFormViewModel model)
     {
+        // Creating a login is a users.manage action, even from the employee form.
+        if (model.CreateUserAccount && !_currentUser.HasPermission(Permissions.Users.Manage))
+        {
+            return Forbid();
+        }
+
         if (model.CreateUserAccount)
         {
             if (string.IsNullOrWhiteSpace(model.Email))
@@ -142,9 +166,9 @@ public class EmployeesController : Controller
             {
                 ModelState.AddModelError(nameof(model.Password), "Password is required to create a login account.");
             }
-            else if (model.Password.Length < 6)
+            else if (model.Password.Length < PasswordRules.MinLength)
             {
-                ModelState.AddModelError(nameof(model.Password), "Password must be at least 6 characters long.");
+                ModelState.AddModelError(nameof(model.Password), PasswordRules.LengthMessage);
             }
             else if (model.Password != model.ConfirmPassword)
             {
@@ -200,6 +224,7 @@ public class EmployeesController : Controller
         }
 
         var employeeId = result.Value;
+        await _leaveBalances.EnsureBalancesAsync(employeeId);
 
         // Upload photo if provided
         if (model.Photo != null && model.Photo.Length > 0)
@@ -207,21 +232,21 @@ public class EmployeesController : Controller
             using var memoryStream = new MemoryStream();
             await model.Photo.CopyToAsync(memoryStream);
             var photoBytes = memoryStream.ToArray();
-            await _employeeService.UploadPhotoAsync(new UploadPhotoModel(
+            var photoResult = await _employeeService.UploadPhotoAsync(new UploadPhotoModel(
                 employeeId,
                 model.Photo.FileName,
                 photoBytes
             ));
+            if (!photoResult.IsSuccess)
+            {
+                TempData["WarningMessage"] = $"The photo was not saved: {photoResult.Error.Message}";
+            }
         }
 
         // Create user login account if requested
         if (model.CreateUserAccount && !string.IsNullOrWhiteSpace(model.Email) && !string.IsNullOrWhiteSpace(model.Password))
         {
             var roleName = string.IsNullOrWhiteSpace(model.UserRole) ? "Employee" : model.UserRole;
-            if (!_currentUser.HasPermission(Permissions.Users.Manage))
-            {
-                roleName = "Employee";
-            }
 
             var userResult = await _userService.CreateUserAsync(new CreateUserModel(
                 model.Email.Trim(),
@@ -232,7 +257,7 @@ public class EmployeesController : Controller
 
             if (!userResult.IsSuccess)
             {
-                TempData["WarningMessage"] = $"Employee created, but login user could not be created: {userResult.Error.Message}";
+                TempData["ErrorMessage"] = $"Employee created, but login user could not be created: {userResult.Error.Message}";
                 return RedirectToAction(nameof(Details), new { id = employeeId });
             }
 
@@ -324,7 +349,7 @@ public class EmployeesController : Controller
             model.DateOfBirth,
             model.Gender,
             model.Address,
-            canViewNid ? model.NidNumber : null,
+            canViewNid ? model.NidNumber ?? string.Empty : null,
             model.JoinDate,
             model.EmploymentType,
             model.DepartmentId,
@@ -383,6 +408,10 @@ public class EmployeesController : Controller
         else
         {
             TempData["SuccessMessage"] = $"Status updated to {model.NewStatus}.";
+            if (model.NewStatus is EmployeeStatus.Resigned or EmployeeStatus.Terminated or EmployeeStatus.OnNotice)
+            {
+                await WarnAboutUnreturnedAssetsAsync(model.EmployeeId);
+            }
         }
 
         return RedirectToAction(nameof(Details), new { id = model.EmployeeId });
@@ -408,6 +437,9 @@ public class EmployeesController : Controller
             {
                 var emp = await _employeeService.GetEmployeeDetailsAsync(id, canViewNid: false);
                 if (emp == null) continue;
+
+                // Bulk actions never bring back (or re-exit) someone who has left; rehire one at a time.
+                if (emp.Status is EmployeeStatus.Resigned or EmployeeStatus.Terminated) continue;
 
                 if (normalizedAction == "activate")
                 {
@@ -451,7 +483,7 @@ public class EmployeesController : Controller
                 }
                 else if (normalizedAction == "deactivate")
                 {
-                    var res = await _employeeService.ChangeStatusAsync(new ChangeEmployeeStatusModel(id, EmployeeStatus.Terminated, DateOnly.FromDateTime(DateTime.Today), emp.RowVersion));
+                    var res = await _employeeService.ChangeStatusAsync(new ChangeEmployeeStatusModel(id, EmployeeStatus.Terminated, Hrms.Web.Infrastructure.SystemClock.Today, emp.RowVersion));
                     if (res.IsSuccess) successCount++;
                 }
             }
@@ -690,7 +722,8 @@ public class EmployeesController : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        TempData["SuccessMessage"] = "Employee deleted successfully.";
+        TempData["SuccessMessage"] = "Employee marked as Terminated. Their history is kept.";
+        await WarnAboutUnreturnedAssetsAsync(id);
         return RedirectToAction(nameof(Index));
     }
 }

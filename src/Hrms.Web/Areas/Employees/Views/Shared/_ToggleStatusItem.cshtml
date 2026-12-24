@@ -1,0 +1,10 @@
+@model (Guid Id, bool IsActive)
+<li>
+    <form asp-action="ToggleStatus" asp-route-id="@Model.Id" method="post">
+        <input type="hidden" name="status" value="@(Model.IsActive ? "Inactive" : "Active")" />
+        <button type="submit" class="dropdown-item py-1.5 small d-flex align-items-center gap-2">
+            <i class="bi @(Model.IsActive ? "bi-pause-circle" : "bi-play-circle") text-muted"></i>
+            <span>@(Model.IsActive ? "Deactivate" : "Activate")</span>
+        </button>
+    </form>
+</li>

@@ -78,6 +78,16 @@ public class UpdateAttendanceRecordHandler : IUpdateAttendanceRecordHandler
         // Concurrency check
         _context.AttendanceDays.Entry(record).Property(nameof(record.RowVersion)).OriginalValue = command.RowVersion;
 
+        if (_currentUser.IsActingOnSelf(record.EmployeeId))
+        {
+            return Result.Failure(Error.Validation(CurrentUserExtensions.SelfApprovalMessage));
+        }
+
+        if (!command.CheckInTime.HasValue && command.CheckOutTime.HasValue)
+        {
+            return Result.Failure(Error.Validation("Enter a check-in time before a check-out time."));
+        }
+
         var workDate = record.WorkDate;
         var tzId = await _settingsReader.GetStringAsync(SettingKeys.CompanyTimezone, cancellationToken) ?? "Asia/Dhaka";
         var timeZone = TimeZoneInfo.FindSystemTimeZoneById(tzId);
@@ -90,6 +100,13 @@ public class UpdateAttendanceRecordHandler : IUpdateAttendanceRecordHandler
 
         var shift = await _calendarQuery.GetShiftForEmployeeAsync(record.EmployeeId, workDate, cancellationToken);
         var isOnLeave = await _leaveQuery.IsOnLeaveAsync(record.EmployeeId, workDate, cancellationToken);
+        var isHalfDayLeave = isOnLeave && await _leaveQuery.IsHalfDayLeaveAsync(record.EmployeeId, workDate, cancellationToken);
+
+        if (command.CheckInTime.HasValue && command.CheckOutTime < command.CheckInTime &&
+            !(shift != null && (shift.IsNightShift || shift.EndTime < shift.StartTime)))
+        {
+            return Result.Failure(Error.Validation("Check-out time cannot be earlier than check-in time."));
+        }
 
         DateTime? inUtc = null;
         DateTime? outUtc = null;
@@ -128,7 +145,8 @@ public class UpdateAttendanceRecordHandler : IUpdateAttendanceRecordHandler
             breakMinutes: shift?.BreakMinutes ?? 0,
             halfDayHours: halfDayHours,
             timeZone: timeZone,
-            isWorkdayComplete: isWorkdayComplete
+            isWorkdayComplete: isWorkdayComplete,
+            isHalfDayLeave: isHalfDayLeave
         );
 
         var oldValues = JsonSerializer.Serialize(new

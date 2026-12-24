@@ -28,5 +28,6 @@
     <ProjectReference Include="..\Modules\Attendance\Hrms.Attendance\Hrms.Attendance.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Hrms.Notifications.Contracts\Hrms.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Hrms.Notifications\Hrms.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\Payroll\Hrms.Payroll\Hrms.Payroll.csproj" />
   </ItemGroup>
 </Project>

@@ -129,9 +129,9 @@ public class DesignationService : IDesignationService
             return Result.Failure(new Error("Department.NotFound", "Selected department not found."));
         }
 
-        if (department.Status != EntityStatus.Active && designation.DepartmentId != model.DepartmentId)
+        if (designation.DepartmentId != model.DepartmentId)
         {
-            return Result.Failure(new Error("Department.Inactive", "Cannot move designation to an inactive department."));
+            return Result.Failure(new Error("Designation.CannotMove", "A designation cannot be moved to another department. Create a new designation there instead."));
         }
 
         if (await _repository.ExistsByTitleAsync(model.DepartmentId, model.Title.Trim(), model.Id, cancellationToken))

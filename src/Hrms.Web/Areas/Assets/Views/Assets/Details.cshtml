@@ -82,7 +82,7 @@
                     <dd class="col-sm-8 text-dark">@(Model.PurchaseDate?.ToString("dd MMM yyyy") ?? "Not specified")</dd>
 
                     <dt class="col-sm-4 text-muted">Registered On:</dt>
-                    <dd class="col-sm-8 text-dark">@Model.CreatedAtUtc.ToString("dd MMM yyyy, HH:mm UTC")</dd>
+                    <dd class="col-sm-8 text-dark">@Model.CreatedAtUtc.ToCompanyTime().ToString("dd MMM yyyy, HH:mm")</dd>
 
                     <dt class="col-sm-4 text-muted">Notes / Specs:</dt>
                     <dd class="col-sm-8 text-dark">@(string.IsNullOrWhiteSpace(Model.Notes) ? "None" : Model.Notes)</dd>
@@ -118,7 +118,7 @@
 
                     <dl class="row mb-0 small">
                         <dt class="col-sm-4 text-muted">Assigned On:</dt>
-                        <dd class="col-sm-8 fw-semibold text-dark">@(Model.CurrentAssignedAtUtc?.ToString("dd MMM yyyy, HH:mm UTC") ?? "—")</dd>
+                        <dd class="col-sm-8 fw-semibold text-dark">@(Model.CurrentAssignedAtUtc?.ToCompanyTime().ToString("dd MMM yyyy, HH:mm") ?? "—")</dd>
 
                         <dt class="col-sm-4 text-muted">Handover Note:</dt>
                         <dd class="col-sm-8 text-dark">@(string.IsNullOrWhiteSpace(Model.CurrentAssignmentNote) ? "No remarks" : Model.CurrentAssignmentNote)</dd>
@@ -175,9 +175,9 @@
                                 <tr>
                                     <td class="fw-semibold text-dark">@h.EmployeeName</td>
                                     <td class="font-monospace small">@h.EmployeeCode</td>
-                                    <td class="small">@h.AssignedAtUtc.ToString("dd MMM yyyy, HH:mm")</td>
+                                    <td class="small">@h.AssignedAtUtc.ToCompanyTime().ToString("dd MMM yyyy, HH:mm")</td>
                                     <td class="small">
-                                        @(h.ReturnedAtUtc.HasValue ? h.ReturnedAtUtc.Value.ToString("dd MMM yyyy, HH:mm") : "—")
+                                        @(h.ReturnedAtUtc.HasValue ? h.ReturnedAtUtc.Value.ToCompanyTime().ToString("dd MMM yyyy, HH:mm") : "—")
                                     </td>
                                     <td>
                                         @if (h.IsCurrentlyHeld)

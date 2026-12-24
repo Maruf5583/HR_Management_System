@@ -69,7 +69,7 @@
                                     </span>
                                 </td>
                                 <td class="small text-muted" style="max-width: 250px;">@req.Reason</td>
-                                <td class="small text-muted">@req.CreatedAtUtc.ToString("dd MMM, hh:mm tt")</td>
+                                <td class="small text-muted">@req.CreatedAtUtc.ToCompanyTime().ToString("dd MMM, hh:mm tt")</td>
                                 <td class="text-end pe-4">
                                     <div class="d-inline-flex gap-2">
                                         <!-- Approve form -->
@@ -109,7 +109,7 @@
                                                         </p>
                                                         <div>
                                                             <label class="form-label small fw-semibold">Rejection Reason <span class="text-danger">*</span></label>
-                                                            <textarea name="ReviewRemarks" class="form-control" rows="3" required placeholder="e.g. Inconsistent swipe logs, manager not notified in advance..."></textarea>
+                                                            <textarea name="Remarks" maxlength="500" class="form-control" rows="3" required placeholder="e.g. Inconsistent swipe logs, manager not notified in advance..."></textarea>
                                                         </div>
                                                     </div>
                                                     <div class="modal-footer border-top py-2">

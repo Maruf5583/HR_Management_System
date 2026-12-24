@@ -1,6 +1,7 @@
 using Hrms.Calendar.Application.Abstractions;
 using Hrms.Calendar.Application.Models;
 using Hrms.Calendar.Application.Services;
+using Hrms.Calendar.Contracts;
 using Hrms.Calendar.Domain.Entities;
 using Hrms.Shared.Abstractions;
 using Hrms.Shared.Primitives;
@@ -13,11 +14,15 @@ public class WorkingDayService : IWorkingDayService
     private readonly IClock _clock;
     private readonly ICurrentUser _currentUser;
 
+    private readonly IEnumerable<ICalendarChangeListener> _listeners;
+
     public WorkingDayService(
+        IEnumerable<ICalendarChangeListener> listeners,
         ICompanyWorkingDayRepository repository,
         IClock clock,
         ICurrentUser currentUser)
     {
+        _listeners = listeners;
         _repository = repository;
         _clock = clock;
         _currentUser = currentUser;
@@ -71,6 +76,13 @@ public class WorkingDayService : IWorkingDayService
         var now = _clock.UtcNow;
         var userId = _currentUser.UserId;
 
+        if (command.Days.Count == 0 || command.Days.All(d => !d.IsWorkingDay))
+        {
+            return Result.Failure(Error.Validation("At least one day of the week must be a working day."));
+        }
+
+        var changedDays = new HashSet<int>();
+
         foreach (var item in command.Days)
         {
             var day = await _repository.GetByDayOfWeekAsync(item.DayOfWeek, cancellationToken);
@@ -78,6 +90,7 @@ public class WorkingDayService : IWorkingDayService
             {
                 if (day.IsWorkingDay != item.IsWorkingDay)
                 {
+                    changedDays.Add((int)item.DayOfWeek);
                     day.IsWorkingDay = item.IsWorkingDay;
                     day.UpdatedAtUtc = now;
                     day.UpdatedByUserId = userId;
@@ -99,6 +112,20 @@ public class WorkingDayService : IWorkingDayService
         }
 
         await _repository.SaveChangesAsync(cancellationToken);
+
+        // Past attendance stays as recorded; today and the coming year are worked out again.
+        if (changedDays.Count > 0)
+        {
+            var dates = Enumerable.Range(0, 366)
+                .Select(i => _clock.TodayLocal.AddDays(i))
+                .Where(d => changedDays.Contains((int)d.DayOfWeek))
+                .ToList();
+            foreach (var listener in _listeners)
+            {
+                await listener.DatesChangedAsync(dates, cancellationToken);
+            }
+        }
+
         return Result.Success();
     }
 }
