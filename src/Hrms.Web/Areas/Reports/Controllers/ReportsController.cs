@@ -25,12 +25,16 @@ public class ReportsController : Controller
     private readonly HrmsDbContext _context;
     private readonly IClock _clock;
 
+    private readonly ChartColorService _chartColors;
+
     public ReportsController(
         IReportsQueryService queryService,
         IExcelExportService exportService,
         HrmsDbContext context,
-        IClock clock)
+        IClock clock,
+        ChartColorService chartColors)
     {
+        _chartColors = chartColors;
         _queryService = queryService;
         _exportService = exportService;
         _context = context;
@@ -75,7 +79,7 @@ public class ReportsController : Controller
             Employees = new SelectList(employees, "EmployeeId", "FullName", employeeId)
         };
 
-        ViewData["Charts"] = ReportCharts.Attendance(summary);
+        ViewData["Charts"] = ReportCharts.Attendance(summary, await _chartColors.GetAsync());
         return View(viewModel);
     }
 
@@ -140,7 +144,7 @@ public class ReportsController : Controller
             LeaveTypes = new SelectList(leaveTypes, "LeaveTypeId", "Name", leaveTypeId)
         };
 
-        ViewData["Charts"] = tab == "records" ? ReportCharts.LeaveRecords(records) : ReportCharts.LeaveBalances(balances);
+        ViewData["Charts"] = tab == "records" ? ReportCharts.LeaveRecords(records) : ReportCharts.LeaveBalances(balances, await _chartColors.GetAsync());
         return View(viewModel);
     }
 
@@ -195,7 +199,7 @@ public class ReportsController : Controller
             Designations = new SelectList(designations, "DesignationId", "Title", designationId)
         };
 
-        ViewData["Charts"] = ReportCharts.Employees(list);
+        ViewData["Charts"] = ReportCharts.Employees(list, await _chartColors.GetAsync());
         return View(viewModel);
     }
 
@@ -237,7 +241,7 @@ public class ReportsController : Controller
             Departments = new SelectList(departments, "DepartmentId", "Name", departmentId)
         };
 
-        ViewData["Charts"] = ReportCharts.Assets(list);
+        ViewData["Charts"] = ReportCharts.Assets(list, await _chartColors.GetAsync());
         return View(viewModel);
     }
 

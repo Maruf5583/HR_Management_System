@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hrms.Attendance.Domain.Enums;
+using Hrms.Attendance.Domain.Services;
 using Hrms.Employees.Domain.Enums;
 using Hrms.Leave.Domain.Enums;
 using Hrms.Persistence;
@@ -532,6 +533,101 @@ public class ReportsQueryService : IReportsQueryService
         return list;
     }
 
+    /// <summary>Day statuses for some employees, by the same rule as the attendance screens.</summary>
+    private async Task<Dictionary<(Guid, DateOnly), AttendanceStatus>> ResolveDaysAsync(
+        IReadOnlyCollection<Guid> employeeIds, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var today = _clock.TodayLocal;
+        var records = (await _context.AttendanceDays.AsNoTracking()
+                .Where(a => employeeIds.Contains(a.EmployeeId) && a.WorkDate >= from && a.WorkDate <= to)
+                .ToListAsync(cancellationToken))
+            .ToDictionary(a => (a.EmployeeId, a.WorkDate));
+        var trackedDays = (await _context.AttendanceDays.AsNoTracking()
+                .Where(a => a.WorkDate >= from && a.WorkDate <= to)
+                .Select(a => a.WorkDate)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+        var joinDates = await _context.Employees.AsNoTracking()
+            .Where(e => employeeIds.Contains(e.EmployeeId))
+            .ToDictionaryAsync(e => e.EmployeeId, e => e.JoinDate, cancellationToken);
+        var holidays = (await _context.Holidays.AsNoTracking()
+                .Where(h => h.HolidayDate >= from && h.HolidayDate <= to)
+                .Select(h => h.HolidayDate)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+        var offDays = (await _context.CompanyWorkingDays.AsNoTracking()
+                .Where(w => !w.IsWorkingDay)
+                .Select(w => w.DayOfWeek)
+                .ToListAsync(cancellationToken))
+            .Select(d => (DayOfWeek)d)
+            .ToHashSet();
+        var leaves = await _context.LeaveRecords.AsNoTracking()
+            .Where(l => employeeIds.Contains(l.EmployeeId) && l.Status == LeaveRecordStatus.Approved
+                        && l.StartDate <= to && l.EndDate >= from)
+            .Select(l => new { l.EmployeeId, l.StartDate, l.EndDate })
+            .ToListAsync(cancellationToken);
+
+        var result = new Dictionary<(Guid, DateOnly), AttendanceStatus>();
+        foreach (var employeeId in employeeIds)
+        {
+            for (var date = from; date <= to; date = date.AddDays(1))
+            {
+                records.TryGetValue((employeeId, date), out var record);
+                if (date > today && record == null)
+                {
+                    continue;
+                }
+
+                var status = AttendanceDayResolver.Resolve(
+                    date, today,
+                    joinDates.TryGetValue(employeeId, out var joined) ? joined : null,
+                    record?.Status,
+                    record?.CheckInUtc != null,
+                    !string.IsNullOrWhiteSpace(record?.Note),
+                    holidays.Contains(date),
+                    offDays.Contains(date.DayOfWeek),
+                    leaves.Any(l => l.EmployeeId == employeeId && l.StartDate <= date && l.EndDate >= date),
+                    trackedDays.Contains(date));
+
+                if (status.HasValue)
+                {
+                    result[(employeeId, date)] = status.Value;
+                }
+            }
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<EmployeeMonthAttendanceDto>> GetEmployeeAttendanceTrendAsync(
+        Guid employeeId,
+        int months,
+        CancellationToken cancellationToken = default)
+    {
+        var today = _clock.TodayLocal;
+        var first = new DateOnly(today.Year, today.Month, 1).AddMonths(1 - months);
+
+        var days = (await ResolveDaysAsync(new[] { employeeId }, first, today, cancellationToken))
+            .Select(d => new { WorkDate = d.Key.Item2, Status = d.Value })
+            .ToList();
+
+        return Enumerable.Range(0, months)
+            .Select(i => first.AddMonths(i))
+            .Select(month =>
+            {
+                var inMonth = days.Where(d => d.WorkDate.Year == month.Year && d.WorkDate.Month == month.Month).ToList();
+                return new EmployeeMonthAttendanceDto(
+                    month,
+                    inMonth.Count(d => d.Status == AttendanceStatus.Present),
+                    inMonth.Count(d => d.Status == AttendanceStatus.Late),
+                    inMonth.Count(d => d.Status == AttendanceStatus.HalfDay),
+                    inMonth.Count(d => d.Status == AttendanceStatus.Absent),
+                    inMonth.Count(d => d.Status == AttendanceStatus.OnLeave));
+            })
+            .ToList();
+    }
+
     public async Task<EmployeeDashboardDto?> GetEmployeeDashboardAsync(
         Guid employeeId,
         int? year = null,
@@ -796,30 +892,24 @@ public class ReportsQueryService : IReportsQueryService
                                Designation = deg != null ? deg.Title : "Staff",
                                p.EmployeeCode
                            })
-                           .Take(6)
                            .ToListAsync(cancellationToken);
 
         var peerIds = peers.Select(p => p.EmployeeId).ToList();
-        var peerTodayAttendance = await _context.AttendanceDays
-            .AsNoTracking()
-            .Where(a => peerIds.Contains(a.EmployeeId) && a.WorkDate == today)
-            .ToListAsync(cancellationToken);
 
-        int currentDayOfWeekOffset = (int)today.DayOfWeek - (int)DayOfWeek.Monday;
-        if (currentDayOfWeekOffset < 0) currentDayOfWeekOffset += 7;
-        var weekMonday = today.AddDays(-currentDayOfWeekOffset);
-        var weekFriday = weekMonday.AddDays(4);
+        // The company's working days of this week (the week starts on Sunday).
+        var weekStart = today.AddDays(-(int)today.DayOfWeek);
+        var weekOffDays = allWorkingDayConfigs.Where(w => !w.IsWorkingDay).Select(w => (DayOfWeek)w.DayOfWeek).ToHashSet();
+        var weekDays = Enumerable.Range(0, 7)
+            .Select(i => weekStart.AddDays(i))
+            .Where(d => !weekOffDays.Contains(d.DayOfWeek))
+            .ToList();
 
-        var peerWeekAttendance = await _context.AttendanceDays
-            .AsNoTracking()
-            .Where(a => peerIds.Contains(a.EmployeeId) && a.WorkDate >= weekMonday && a.WorkDate <= weekFriday)
-            .ToListAsync(cancellationToken);
+        var peerDays = await ResolveDaysAsync(peerIds, weekStart, weekStart.AddDays(6), cancellationToken);
 
         var teamList = new List<EmployeeTeamMemberDto>();
         foreach (var p in peers)
         {
-            var att = peerTodayAttendance.FirstOrDefault(a => a.EmployeeId == p.EmployeeId);
-            var status = att?.Status;
+            AttendanceStatus? status = peerDays.TryGetValue((p.EmployeeId, today), out var todays) ? todays : null;
             string statusText = "In office";
             string badgeClass = "badge-soft-success";
 
@@ -850,27 +940,21 @@ public class ReportsQueryService : IReportsQueryService
             }
 
             var weeklyCodes = new Dictionary<int, string>();
-            for (int dayIdx = 0; dayIdx < 5; dayIdx++)
+            for (int dayIdx = 0; dayIdx < weekDays.Count; dayIdx++)
             {
-                var dayDate = weekMonday.AddDays(dayIdx);
-                var dayAtt = peerWeekAttendance.FirstOrDefault(a => a.EmployeeId == p.EmployeeId && a.WorkDate == dayDate);
-                if (dayAtt != null)
-                {
-                    weeklyCodes[dayIdx] = dayAtt.Status switch
+                weeklyCodes[dayIdx] = peerDays.TryGetValue((p.EmployeeId, weekDays[dayIdx]), out var dayStatus)
+                    ? dayStatus switch
                     {
                         AttendanceStatus.Present => "P",
                         AttendanceStatus.Late => "P",
+                        AttendanceStatus.HalfDay => "HD",
                         AttendanceStatus.OnLeave => "L",
                         AttendanceStatus.Absent => "A",
                         AttendanceStatus.Weekend => "W",
                         AttendanceStatus.Holiday => "H",
                         _ => "-"
-                    };
-                }
-                else
-                {
-                    weeklyCodes[dayIdx] = dayDate > today ? "-" : "P";
-                }
+                    }
+                    : "-";
             }
 
             teamList.Add(new EmployeeTeamMemberDto(
@@ -900,23 +984,26 @@ public class ReportsQueryService : IReportsQueryService
         int totalDays = DateTime.DaysInMonth(targetYear, targetMonth);
         int firstDayOffset = (int)monthStart.DayOfWeek;
 
-        foreach (var att in monthAttendance)
-        {
-            var isDayWeekend = weeklyOffDays.Contains(att.WorkDate.DayOfWeek);
-            var isDayHoliday = holidaysMap.ContainsKey(att.WorkDate);
-            string? hName = isDayHoliday ? holidaysMap[att.WorkDate] : null;
+        var ownDays = await ResolveDaysAsync(new[] { employeeId }, monthStart, monthEnd, cancellationToken);
+        var ownRecords = monthAttendance.ToDictionary(a => a.WorkDate);
 
-            attendanceByDate[att.WorkDate] = new EmployeeCalendarDayDto(
-                att.WorkDate,
-                att.Status,
-                att.Status.ToString(),
-                att.CheckInUtc.HasValue ? _clock.ToLocal(att.CheckInUtc.Value).ToString("hh:mm tt") : null,
-                att.CheckOutUtc.HasValue ? _clock.ToLocal(att.CheckOutUtc.Value).ToString("hh:mm tt") : null,
-                $"{att.WorkedMinutes / 60}h {att.WorkedMinutes % 60}m",
-                att.WorkDate == today,
-                isDayWeekend,
+        foreach (var ((_, date), status) in ownDays)
+        {
+            ownRecords.TryGetValue(date, out var att);
+            var isDayHoliday = holidaysMap.ContainsKey(date);
+            var worked = att?.WorkedMinutes ?? 0;
+
+            attendanceByDate[date] = new EmployeeCalendarDayDto(
+                date,
+                status,
+                status.ToString(),
+                att?.CheckInUtc is { } inUtc ? _clock.ToLocal(inUtc).ToString("hh:mm tt") : null,
+                att?.CheckOutUtc is { } outUtc ? _clock.ToLocal(outUtc).ToString("hh:mm tt") : null,
+                $"{worked / 60}h {worked % 60}m",
+                date == today,
+                weeklyOffDays.Contains(date.DayOfWeek),
                 isDayHoliday,
-                hName
+                isDayHoliday ? holidaysMap[date] : null
             );
         }
 

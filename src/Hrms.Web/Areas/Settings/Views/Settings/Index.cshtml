@@ -1,29 +1,11 @@
 @model SettingsViewModel
+@inject ChartColorService ColorService
 @{
     ViewData["Title"] = "System Settings";
+    var colors = await ColorService.GetAsync();
 }
 
-<div class="container-fluid max-w-4xl px-0">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-        <div>
-            <h3 class="fw-bold tracking-tight mb-1">
-                <i class="bi bi-gear-wide-connected text-primary me-2"></i>System Settings
-            </h3>
-            <p class="text-muted small mb-0">Manage global operational rules, branding, attendance policies, leave parameters, and numbering conventions.</p>
-        </div>
-    </div>
-
-    @if (!ViewData.ModelState.IsValid)
-    {
-        <div class="alert alert-danger border-0 shadow-sm mb-4" role="alert" style="border-radius: 12px; background-color: #fef2f2; color: #991b1b; border-left: 4px solid #ef4444 !important;">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
-                <span class="fw-semibold">Please correct the following errors:</span>
-            </div>
-            <div asp-validation-summary="All" class="small mb-0"></div>
-        </div>
-    }
-
+<div class="settings-page">
     <form asp-area="Settings" asp-controller="Settings" asp-action="Save" method="post" id="settingsForm" enctype="multipart/form-data" novalidate>
         @Html.AntiForgeryToken()
 
@@ -37,220 +19,178 @@
         <input type="hidden" asp-for="PayrollPerDayDivisorDescription" />
         <input type="hidden" asp-for="EmployeeCodeFormatDescription" />
 
-        <!-- Company Information -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px;">
-            <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-primary-subtle text-primary p-2 rounded-3"><i class="bi bi-building"></i></span>
-                    <h5 class="fw-bold mb-0 text-dark">Company Information</h5>
-                </div>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="CompanyName" class="form-label fw-semibold">Company Name <span class="text-danger">*</span></label>
-                        <input asp-for="CompanyName" class="form-control" placeholder="Company Name" />
-                        <span asp-validation-for="CompanyName" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.CompanyNameDescription ?? "Company name displayed across pages and headers")
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label asp-for="CompanyTimezone" class="form-label fw-semibold">Company Timezone <span class="text-danger">*</span></label>
-                        <input asp-for="CompanyTimezone" class="form-control font-monospace" placeholder="Asia/Dhaka" />
-                        <span asp-validation-for="CompanyTimezone" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.CompanyTimezoneDescription ?? "Time zone for WorkDate and operational hours")
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="settings-actions">
+            <span class="settings-dirty d-none" id="settingsDirty">Unsaved changes</span>
+            <button type="reset" class="btn btn-light border px-3">Discard</button>
+            <button type="submit" class="btn btn-primary px-4 fw-semibold"><i class="bi bi-check-circle-fill me-1"></i> Save Changes</button>
         </div>
 
-        <!-- Branding: Logo & Favicon -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px;">
-            <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-purple-subtle text-purple p-2 rounded-3" style="background-color: #d5f1ed; color: #1c7f73;"><i class="bi bi-image"></i></span>
-                    <h5 class="fw-bold mb-0 text-dark">Branding & Visual Identity</h5>
-                </div>
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="alert alert-danger py-2 small" role="alert">
+                <div asp-validation-summary="All" class="mb-0"></div>
             </div>
-            <div class="card-body p-4">
-                <div class="row g-4">
-                    <!-- Company Logo Upload -->
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold d-flex justify-content-between align-items-center">
-                            <span>Company Logo</span>
-                            <span class="badge bg-light text-muted border">Sidebar & Header</span>
-                        </label>
+        }
 
+        <div class="settings-grid">
+            <section class="settings-box">
+                <h6><i class="bi bi-building"></i> Company</h6>
+                <div class="settings-field">
+                    <label asp-for="CompanyName">Company Name</label>
+                    <input asp-for="CompanyName" class="form-control" />
+                    <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                </div>
+                <div class="settings-field">
+                    <label asp-for="CompanyTimezone">Company Timezone</label>
+                    <input asp-for="CompanyTimezone" class="form-control" list="timezones" />
+                    <datalist id="timezones">
+                        <option value="Asia/Dhaka"></option>
+                        <option value="Asia/Kolkata"></option>
+                        <option value="Asia/Dubai"></option>
+                        <option value="Asia/Singapore"></option>
+                        <option value="Europe/London"></option>
+                        <option value="America/New_York"></option>
+                        <option value="UTC"></option>
+                    </datalist>
+                    <span asp-validation-for="CompanyTimezone" class="text-danger small"></span>
+                </div>
+            </section>
+
+            <section class="settings-box">
+                <h6><i class="bi bi-image"></i> Branding</h6>
+                <div class="settings-field">
+                    <label for="LogoFile" title="PNG, JPG, SVG or WebP, up to 2 MB">Company Logo</label>
+                    <div class="settings-upload">
+                        <span class="settings-thumb">
+                            @if (!string.IsNullOrEmpty(Model.CompanyLogo))
+                            {
+                                <img src="@Model.CompanyLogo" alt="Current logo" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-image"></i>
+                            }
+                        </span>
+                        <input asp-for="LogoFile" type="file" class="form-control" accept=".png,.jpg,.jpeg,.svg,.webp" />
                         @if (!string.IsNullOrEmpty(Model.CompanyLogo))
                         {
-                            <div class="p-3 mb-3 rounded-3 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="p-2 bg-white rounded-2 border shadow-xs" style="max-width: 140px; max-height: 50px;">
-                                        <img src="@Model.CompanyLogo" alt="Current Logo" style="max-height: 36px; max-width: 120px; object-fit: contain;" />
-                                    </div>
-                                    <span class="small text-muted text-break">Active Logo</span>
-                                </div>
-                                <div>
-                                    <button type="submit" asp-action="RemoveLogo" formnovalidate class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fw-medium shadow-xs" data-confirm="Are you sure you want to remove the active company logo?">
-                                        <i class="bi bi-trash3"></i>
-                                        <span>Remove</span>
-                                    </button>
-                                </div>
-                            </div>
+                            <button type="submit" asp-action="RemoveLogo" formnovalidate class="btn btn-light border text-danger" title="Remove logo" data-confirm="Are you sure you want to remove the active company logo?"><i class="bi bi-trash3"></i></button>
                         }
-
-                        <input asp-for="LogoFile" type="file" class="form-control" accept=".png,.jpg,.jpeg,.svg,.webp" />
-                        <span asp-validation-for="LogoFile" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            <i class="bi bi-info-circle me-1"></i>Formats: PNG, JPG, JPEG, SVG, WebP. Recommended height: 40px, max size: 2 MB.
-                        </div>
                     </div>
-
-                    <!-- Website Favicon Upload -->
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold d-flex justify-content-between align-items-center">
-                            <span>Website Favicon</span>
-                            <span class="badge bg-light text-muted border">Browser Tab</span>
-                        </label>
-
+                    <span asp-validation-for="LogoFile" class="text-danger small"></span>
+                </div>
+                <div class="settings-field">
+                    <label for="FaviconFile" title="ICO, PNG or SVG, up to 512 KB">Website Favicon</label>
+                    <div class="settings-upload">
+                        <span class="settings-thumb">
+                            @if (!string.IsNullOrEmpty(Model.CompanyFavicon))
+                            {
+                                <img src="@Model.CompanyFavicon" alt="Current favicon" />
+                            }
+                            else
+                            {
+                                <i class="bi bi-globe"></i>
+                            }
+                        </span>
+                        <input asp-for="FaviconFile" type="file" class="form-control" accept=".ico,.png,.svg" />
                         @if (!string.IsNullOrEmpty(Model.CompanyFavicon))
                         {
-                            <div class="p-3 mb-3 rounded-3 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                <div class="d-flex align-items-center gap-3">
-                                    <div class="p-2 bg-white rounded-2 border shadow-xs d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                                        <img src="@Model.CompanyFavicon" alt="Current Favicon" style="width: 28px; height: 28px; object-fit: contain;" />
-                                    </div>
-                                    <span class="small text-muted text-break">Active Favicon</span>
-                                </div>
-                                <div>
-                                    <button type="submit" asp-action="RemoveFavicon" formnovalidate class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fw-medium shadow-xs" data-confirm="Are you sure you want to remove the active website favicon?">
-                                        <i class="bi bi-trash3"></i>
-                                        <span>Remove</span>
-                                    </button>
-                                </div>
-                            </div>
+                            <button type="submit" asp-action="RemoveFavicon" formnovalidate class="btn btn-light border text-danger" title="Remove favicon" data-confirm="Are you sure you want to remove the active website favicon?"><i class="bi bi-trash3"></i></button>
                         }
-
-                        <input asp-for="FaviconFile" type="file" class="form-control" accept=".ico,.png,.svg" />
-                        <span asp-validation-for="FaviconFile" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            <i class="bi bi-info-circle me-1"></i>Formats: ICO, PNG, SVG. Recommended: 32x32px or 64x64px, max size: 512 KB.
-                        </div>
                     </div>
+                    <span asp-validation-for="FaviconFile" class="text-danger small"></span>
                 </div>
-            </div>
-        </div>
+            </section>
 
-        <!-- Attendance Rules -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px;">
-            <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-success-subtle text-success p-2 rounded-3"><i class="bi bi-calendar-check"></i></span>
-                    <h5 class="fw-bold mb-0 text-dark">Attendance Rules</h5>
-                </div>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="AttendanceHalfDayHours" class="form-label fw-semibold">Half Day Hours <span class="text-danger">*</span></label>
-                        <input asp-for="AttendanceHalfDayHours" class="form-control" type="number" step="any" min="0.1" max="12" placeholder="4" />
-                        <span asp-validation-for="AttendanceHalfDayHours" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.AttendanceHalfDayHoursDescription ?? "Fewer worked hours count as half day")
-                        </div>
+            <section class="settings-box">
+                <h6><i class="bi bi-calendar-check"></i> Attendance &amp; Leave</h6>
+                <div class="row g-2">
+                    <div class="col-6 settings-field">
+                        <label asp-for="AttendanceHalfDayHours">Half Day Hours</label>
+                        <input asp-for="AttendanceHalfDayHours" class="form-control" type="number" step="any" min="0.1" max="12" />
+                        <span asp-validation-for="AttendanceHalfDayHours" class="text-danger small"></span>
                     </div>
-                    <div class="col-md-6">
-                        <label asp-for="AttendanceHolidayPriority" class="form-label fw-semibold">Holiday Priority <span class="text-danger">*</span></label>
+                    <div class="col-6 settings-field">
+                        <label asp-for="AttendanceHolidayPriority">Holiday Priority</label>
                         <select asp-for="AttendanceHolidayPriority" class="form-select">
                             <option value="Holiday">Holiday</option>
                             <option value="Weekend">Weekend</option>
                         </select>
-                        <span asp-validation-for="AttendanceHolidayPriority" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.AttendanceHolidayPriorityDescription ?? "Status when a holiday falls on a weekly off day (Holiday or Weekend)")
-                        </div>
+                        <span asp-validation-for="AttendanceHolidayPriority" class="text-danger small"></span>
                     </div>
                 </div>
-            </div>
-        </div>
+                <div class="settings-field">
+                    <label asp-for="LeaveYearStart">Leave Year Start (MM-dd)</label>
+                    <input asp-for="LeaveYearStart" class="form-control" maxlength="5" />
+                    <span asp-validation-for="LeaveYearStart" class="text-danger small"></span>
+                </div>
+            </section>
 
-        <!-- Leave Management -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px;">
-            <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-warning-subtle text-warning p-2 rounded-3"><i class="bi bi-calendar-range"></i></span>
-                    <h5 class="fw-bold mb-0 text-dark">Leave Management</h5>
+            <section class="settings-box">
+                <h6><i class="bi bi-cash-stack"></i> Payroll &amp; Employee ID</h6>
+                <div class="settings-field">
+                    <label asp-for="PayrollPerDayDivisor">Payroll Per-Day Divisor</label>
+                    <input asp-for="PayrollPerDayDivisor" class="form-control" type="number" min="1" max="31" />
+                    <span asp-validation-for="PayrollPerDayDivisor" class="text-danger small"></span>
                 </div>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="LeaveYearStart" class="form-label fw-semibold">Leave Year Start (MM-dd) <span class="text-danger">*</span></label>
-                        <input asp-for="LeaveYearStart" class="form-control font-monospace" placeholder="01-01" maxlength="5" />
-                        <span asp-validation-for="LeaveYearStart" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.LeaveYearStartDescription ?? "Leave year start (MM-dd)")
-                        </div>
-                    </div>
+                <div class="settings-field">
+                    <label asp-for="EmployeeCodeFormat">Employee Code Format <span class="settings-preview" id="codePreview"></span></label>
+                    <input asp-for="EmployeeCodeFormat" class="form-control font-monospace" />
+                    <span asp-validation-for="EmployeeCodeFormat" class="text-danger small"></span>
                 </div>
-            </div>
-        </div>
+            </section>
 
-        <!-- Payroll Configuration -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px;">
-            <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-info-subtle text-info p-2 rounded-3"><i class="bi bi-cash-stack"></i></span>
-                    <h5 class="fw-bold mb-0 text-dark">Payroll Configuration</h5>
+            <section class="settings-box settings-colors">
+                <h6>
+                    <i class="bi bi-palette"></i> Chart Colours
+                    <button type="button" class="btn btn-sm btn-link ms-auto p-0" id="resetColors">Use default colours</button>
+                </h6>
+                <div class="settings-color-title">Attendance</div>
+                <div class="color-chips">
+                    @foreach (var status in colors.Statuses)
+                    {
+                        <label class="color-chip">
+                            <input type="color" name="AttendanceColors[@status.Key]" value="@status.Color" data-default="@status.Default" />
+                            <span>@status.Label</span>
+                        </label>
+                    }
                 </div>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="PayrollPerDayDivisor" class="form-label fw-semibold">Payroll Per-Day Divisor <span class="text-danger">*</span></label>
-                        <input asp-for="PayrollPerDayDivisor" class="form-control" type="number" min="1" max="31" placeholder="30" />
-                        <span asp-validation-for="PayrollPerDayDivisor" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.PayrollPerDayDivisorDescription ?? "Divisor for per-day rate")
-                        </div>
-                    </div>
+                <div class="settings-color-title">Departments</div>
+                <div class="color-chips departments">
+                    @foreach (var department in colors.Departments)
+                    {
+                        <label class="color-chip" title="@department.Name">
+                            <input type="color" name="DepartmentColors[@department.Id]" value="@department.Color" data-default="@department.Default" />
+                            <span>@department.Name</span>
+                        </label>
+                    }
                 </div>
-            </div>
-        </div>
-
-        <!-- Employee Numbering -->
-        <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px;">
-            <div class="card-header bg-transparent border-0 pt-4 px-4 pb-0">
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-secondary-subtle text-secondary p-2 rounded-3"><i class="bi bi-person-badge"></i></span>
-                    <h5 class="fw-bold mb-0 text-dark">Employee Numbering</h5>
-                </div>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="EmployeeCodeFormat" class="form-label fw-semibold">Employee Code Format <span class="text-danger">*</span></label>
-                        <input asp-for="EmployeeCodeFormat" class="form-control font-monospace" placeholder="EMP-{0:0000}" />
-                        <span asp-validation-for="EmployeeCodeFormat" class="text-danger small d-block mt-1"></span>
-                        <div class="form-text text-muted small mt-1">
-                            @(Model.EmployeeCodeFormatDescription ?? "Employee code format")
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="d-flex justify-content-end gap-2 mb-5">
-            <button type="submit" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm" style="border-radius: 10px;">
-                <i class="bi bi-check-circle-fill me-1"></i> Save Changes
-            </button>
+            </section>
         </div>
     </form>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const form = document.getElementById('settingsForm');
+            const dirty = document.getElementById('settingsDirty');
+            const changed = () => dirty.classList.remove('d-none');
+            form.addEventListener('input', changed);
+            form.addEventListener('change', changed);
+
+            const format = form.querySelector('[name="EmployeeCodeFormat"]');
+            const preview = document.getElementById('codePreview');
+            const draw = () => preview.textContent = format.value.replace(/\{0(?::(0+))?\}/, (m, zeros) => '1'.padStart(zeros ? zeros.length : 1, '0'));
+            format.addEventListener('input', draw);
+            form.addEventListener('reset', () => setTimeout(() => { draw(); dirty.classList.add('d-none'); }));
+            draw();
+
+            document.getElementById('resetColors').addEventListener('click', () => {
+                form.querySelectorAll('input[type=color]').forEach(input => input.value = input.dataset.default);
+                changed();
+            });
+        })();
+    </script>
 }

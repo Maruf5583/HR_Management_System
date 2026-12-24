@@ -42,10 +42,14 @@ public class DailySheetController : Controller
         var workDate = date ?? _clock.TodayLocal;
         var sheetDto = await _dailySheetHandler.HandleAsync(new GetDailySheetQuery(workDate));
 
+        var today = _clock.TodayLocal;
+        bool NotInYet(DailySheetItemDto i) =>
+            workDate >= today && i.Status == AttendanceStatus.Absent && i.CheckInTime == null && string.IsNullOrWhiteSpace(i.Note);
+
         var items = sheetDto.Items.AsEnumerable();
         if (status.HasValue)
         {
-            items = items.Where(i => i.Status == status.Value);
+            items = items.Where(i => i.Status == status.Value && !NotInYet(i));
         }
 
         var viewModel = new DailySheetViewModel
@@ -67,6 +71,7 @@ public class DailySheetController : Controller
                 LateMinutes = i.LateMinutes,
                 WorkedMinutes = i.WorkedMinutes,
                 Status = i.Status,
+                NotInYet = NotInYet(i),
                 Note = i.Note,
                 ShiftName = i.ShiftName,
                 ShiftStartTime = i.ShiftStartTime,

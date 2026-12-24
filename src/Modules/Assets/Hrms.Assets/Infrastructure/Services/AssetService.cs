@@ -231,6 +231,29 @@ public class AssetService : IAssetService
         return Result.Success();
     }
 
+    // The list can also be searched by who currently holds the asset
+    private async Task<List<Guid>> GetAssetIdsHeldByAsync(string search, CancellationToken ct)
+    {
+        var open = await _dbContext.AssetAssignments
+            .AsNoTracking()
+            .Where(a => a.ReturnedAtUtc == null)
+            .Select(a => new { a.AssetId, a.EmployeeId })
+            .ToListAsync(ct);
+
+        var matches = new HashSet<Guid>();
+        foreach (var employeeId in open.Select(a => a.EmployeeId).Distinct())
+        {
+            var employee = await _employeeLookup.GetBasicInfoAsync(employeeId, ct);
+            if (employee != null &&
+                (employee.FullName.ToLower().Contains(search) || employee.EmployeeCode.ToLower().Contains(search)))
+            {
+                matches.Add(employeeId);
+            }
+        }
+
+        return open.Where(a => matches.Contains(a.EmployeeId)).Select(a => a.AssetId).ToList();
+    }
+
     public async Task<PagedResult<AssetListItemDto>> GetAssetsAsync(
         string? search,
         string? category,
@@ -246,9 +269,11 @@ public class AssetService : IAssetService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToLower();
+            var heldByMatch = await GetAssetIdsHeldByAsync(s, ct);
             query = query.Where(a => a.AssetTag.ToLower().Contains(s) ||
                                      a.Name.ToLower().Contains(s) ||
-                                     (a.SerialNumber != null && a.SerialNumber.ToLower().Contains(s)));
+                                     (a.SerialNumber != null && a.SerialNumber.ToLower().Contains(s)) ||
+                                     heldByMatch.Contains(a.AssetId));
         }
 
         if (!string.IsNullOrWhiteSpace(category))

@@ -1,233 +1,45 @@
 @model EditRoleViewModel
 @{
-    ViewData["Title"] = "Edit Role & Permissions";
+    ViewData["Title"] = "Edit Role";
     var allPermissions = ViewBag.AllPermissions as IReadOnlyList<string> ?? new List<string>();
-
-    var categories = allPermissions
-        .GroupBy(p => p.Split('.')[0])
-        .ToDictionary(g => g.Key, g => g.ToList());
-
-    string GetCategoryIcon(string cat) => cat.ToLowerInvariant() switch
-    {
-        "users" => "bi-people-fill",
-        "roles" => "bi-shield-check",
-        "employees" => "bi-person-vcard",
-        "attendance" => "bi-calendar-check",
-        "shifts" => "bi-clock-history",
-        "holidays" => "bi-calendar2-heart",
-        "leave" => "bi-briefcase",
-        "payroll" => "bi-cash-coin",
-        "assets" => "bi-laptop",
-        "reports" => "bi-file-earmark-bar-graph",
-        "settings" => "bi-gear-wide-connected",
-        "audit" => "bi-journal-text",
-        _ => "bi-folder2"
-    };
 }
 
-<div class="row justify-content-center">
-    <div class="col-xl-11">
-        <div class="card-modern p-4 p-md-5">
-            <!-- Header -->
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom pb-4 mb-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="brand-icon" style="width: 48px; height: 48px; font-size: 1.4rem;">
-                        <i class="bi bi-shield-check"></i>
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2">
-                            <h3 class="fw-bold mb-0 text-dark tracking-tight">@Model.Name</h3>
-                            @if (Model.IsSystem)
-                            {
-                                <span class="badge badge-soft-primary"><i class="bi bi-lock-fill"></i> System</span>
-                            }
-                            else
-                            {
-                                <span class="badge badge-soft-secondary"><i class="bi bi-sliders"></i> Custom</span>
-                            }
-                        </div>
-                        <p class="text-muted small mb-0 mt-1">Configure role metadata and granted claim permissions</p>
-                    </div>
-                </div>
-                <a asp-action="Index" class="btn btn-secondary-modern">
-                    <i class="bi bi-arrow-left"></i>
-                    <span>Back to Roles</span>
-                </a>
+<form asp-action="Edit" method="post" class="role-form">
+    <input type="hidden" asp-for="Id" />
+    <input type="hidden" asp-for="Name" />
+    <input type="hidden" asp-for="IsSystem" />
+
+    <div class="d-flex justify-content-end align-items-center gap-2 mb-3">
+        <span class="badge @(Model.IsSystem ? "badge-soft-primary" : "badge-soft-secondary") me-auto">
+            <i class="bi @(Model.IsSystem ? "bi-lock-fill" : "bi-sliders")"></i> @(Model.IsSystem ? "System role" : "Custom role")
+        </span>
+        <a asp-action="Index" class="btn btn-light border">Cancel</a>
+        @if (!Model.IsAdminRole)
+        {
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save changes</button>
+        }
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+    @if (Model.IsAdminRole)
+    {
+        <div class="alert alert-info py-2 small"><i class="bi bi-shield-lock me-1"></i>The Admin role always holds every permission and cannot be changed.</div>
+    }
+
+    <div class="card-modern p-4 mb-3">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Role name</label>
+                <input type="text" class="form-control" value="@Model.Name" disabled />
             </div>
-
-            @if (!ViewData.ModelState.IsValid)
-            {
-                <div class="alert alert-danger border-0 shadow-sm small py-2 px-3 mb-4 d-flex align-items-center gap-2" style="border-radius: 10px; background-color: #fef2f2; color: #991b1b; border-left: 3px solid #ef4444 !important;">
-                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                    <div asp-validation-summary="ModelOnly" class="mb-0"></div>
-                </div>
-            }
-
-            @if (Model.IsAdminRole)
-            {
-                <div class="alert alert-primary border-0 shadow-sm d-flex align-items-center gap-3 mb-4" style="border-radius: 14px; background-color: #eef2ff; color: #3730a3; border-left: 4px solid #1c7f73 !important;">
-                    <i class="bi bi-shield-lock-fill fs-2 text-primary"></i>
-                    <div>
-                        <strong class="d-block">Administrator Role is Permanently Locked</strong>
-                        <small class="text-muted">The Admin role automatically holds every permission in HRMS to guarantee administrative governance. Claims cannot be detached.</small>
-                    </div>
-                </div>
-            }
-
-            <form asp-action="Edit" method="post">
-                <input type="hidden" asp-for="Id" />
-                <input type="hidden" asp-for="Name" />
-                <input type="hidden" asp-for="IsSystem" />
-
-                <!-- Role Details Form -->
-                <div class="row g-3 mb-4 p-3 bg-light rounded-3 border">
-                    <div class="col-md-4">
-                        <label class="form-label">Role Identifier</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-tag"></i></span>
-                            <input type="text" class="form-control bg-white" value="@Model.Name" disabled />
-                        </div>
-                    </div>
-                    <div class="col-md-8">
-                        <label asp-for="Description" class="form-label">Role Description</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-card-text"></i></span>
-                            <input asp-for="Description" class="form-control" placeholder="Describe the responsibilities and scope of this role..." />
-                        </div>
-                        <span asp-validation-for="Description" class="text-danger small mt-1 d-block"></span>
-                    </div>
-                </div>
-
-                <!-- Matrix Control Bar -->
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 pb-2 border-bottom">
-                    <div>
-                        <h5 class="fw-bold text-dark mb-1">Assigned Permissions Matrix</h5>
-                        <p class="text-muted small mb-0">Total <span id="selectedCountBadge" class="fw-bold text-primary">@Model.SelectedPermissions.Count</span> of @allPermissions.Count claims selected</p>
-                    </div>
-
-                    @if (!Model.IsAdminRole)
-                    {
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="search-box-container" style="max-width: 240px;">
-                                <i class="bi bi-search"></i>
-                                <input type="text" id="permSearchInput" class="form-control search-input" placeholder="Filter permissions..." onkeyup="filterPermissions()" />
-                            </div>
-                            <div class="btn-group btn-group-sm">
-                                <button type="button" class="btn btn-outline-primary" onclick="toggleAll(true)">Select All</button>
-                                <button type="button" class="btn btn-outline-secondary" onclick="toggleAll(false)">Clear All</button>
-                            </div>
-                        </div>
-                    }
-                </div>
-
-                <!-- Category Cards Grid -->
-                <div class="row g-3 mb-4">
-                    @foreach (var category in categories)
-                    {
-                        var categoryIcon = GetCategoryIcon(category.Key);
-
-                        <div class="col-md-6 col-xl-4 perm-category-column">
-                            <div class="perm-category-card h-100">
-                                <div class="perm-category-header">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <i class="bi @categoryIcon text-primary fs-5"></i>
-                                        <span class="fw-bold text-dark text-capitalize">@category.Key</span>
-                                        <span class="badge bg-light text-muted border font-monospace" style="font-size: 0.7rem;">@category.Value.Count</span>
-                                    </div>
-                                    @if (!Model.IsAdminRole)
-                                    {
-                                        <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" style="font-size: 0.76rem;" onclick="toggleCategory('@category.Key')">
-                                            Toggle
-                                        </button>
-                                    }
-                                </div>
-                                <div class="p-3">
-                                    @foreach (var permission in category.Value)
-                                    {
-                                        var isChecked = Model.SelectedPermissions.Contains(permission);
-                                        <div class="perm-item-row perm-item-wrapper @(isChecked ? "active" : "")">
-                                            <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
-                                                <input class="form-check-input perm-check cat-@category.Key" type="checkbox" name="SelectedPermissions" value="@permission" id="perm_@permission"
-                                                       @(isChecked ? "checked" : "")
-                                                       @(Model.IsAdminRole ? "disabled" : "")
-                                                       onchange="onPermChange(this)" />
-                                                <label class="form-check-label font-monospace small user-select-none text-dark" for="perm_@permission" style="font-size: 0.8rem;">
-                                                    @permission
-                                                </label>
-                                            </div>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
-
-                <div class="d-flex justify-content-end gap-2 border-top pt-4">
-                    <a asp-action="Index" class="btn btn-secondary-modern">Cancel</a>
-                    @if (!Model.IsAdminRole)
-                    {
-                        <button type="submit" class="btn btn-primary-modern">
-                            <i class="bi bi-check-lg"></i>
-                            <span>Save Permissions</span>
-                        </button>
-                    }
-                </div>
-            </form>
+            <div class="col-md-8">
+                <label asp-for="Description" class="form-label">Role description</label>
+                <input asp-for="Description" class="form-control" placeholder="What is this role responsible for?" disabled="@Model.IsAdminRole" />
+                <span asp-validation-for="Description" class="text-danger small"></span>
+            </div>
         </div>
     </div>
-</div>
 
-@section Scripts {
-    <script>
-        function updateSelectedCount() {
-            const count = document.querySelectorAll('.perm-check:checked').length;
-            const badge = document.getElementById('selectedCountBadge');
-            if (badge) badge.textContent = count;
-        }
-
-        function onPermChange(checkbox) {
-            const row = checkbox.closest('.perm-item-row');
-            if (checkbox.checked) {
-                row.classList.add('active');
-            } else {
-                row.classList.remove('active');
-            }
-            updateSelectedCount();
-        }
-
-        function toggleAll(check) {
-            document.querySelectorAll('.perm-check').forEach(cb => {
-                cb.checked = check;
-                const row = cb.closest('.perm-item-row');
-                if (check) row.classList.add('active');
-                else row.classList.remove('active');
-            });
-            updateSelectedCount();
-        }
-
-        function toggleCategory(catKey) {
-            const checkboxes = document.querySelectorAll(`.cat-${catKey}`);
-            const anyUnchecked = Array.from(checkboxes).some(cb => !cb.checked);
-            checkboxes.forEach(cb => {
-                cb.checked = anyUnchecked;
-                const row = cb.closest('.perm-item-row');
-                if (anyUnchecked) row.classList.add('active');
-                else row.classList.remove('active');
-            });
-            updateSelectedCount();
-        }
-
-        function filterPermissions() {
-            const query = document.getElementById('permSearchInput').value.toLowerCase().trim();
-            document.querySelectorAll('.perm-item-wrapper').forEach(wrapper => {
-                const text = wrapper.textContent.toLowerCase();
-                if (text.includes(query)) {
-                    wrapper.style.display = '';
-                } else {
-                    wrapper.style.display = 'none';
-                }
-            });
-        }
-    </script>
-}
+    <partial name="_PermissionMatrix" model="(allPermissions, (ICollection<string>)Model.SelectedPermissions, Model.IsAdminRole)" />
+</form>

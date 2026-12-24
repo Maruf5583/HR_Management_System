@@ -14,6 +14,10 @@ public class SettingsViewModel
     public string CompanyTimezone { get; set; } = string.Empty;
     public string? CompanyTimezoneDescription { get; set; }
 
+    // Chart colours: department id or attendance status -> #rrggbb
+    public Dictionary<Guid, string> DepartmentColors { get; set; } = new();
+    public Dictionary<string, string> AttendanceColors { get; set; } = new();
+
     // Branding: Logo & Favicon
     [Display(Name = "Current Logo")]
     public string? CompanyLogo { get; set; }

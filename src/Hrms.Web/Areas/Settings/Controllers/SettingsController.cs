@@ -4,6 +4,7 @@ using Hrms.Settings.Application.Services;
 using Hrms.Settings.Contracts;
 using Hrms.Shared.Constants;
 using Hrms.Web.Areas.Settings.Models;
+using Hrms.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -18,6 +19,7 @@ public class SettingsController : Controller
     private readonly ISettingsService _settingsService;
     private readonly IValidator<UpdateSettingsCommand> _validator;
     private readonly IWebHostEnvironment _environment;
+    private readonly ChartColorService _chartColors;
 
     private static readonly string[] AllowedLogoExtensions = { ".png", ".jpg", ".jpeg", ".svg", ".webp" };
     private static readonly string[] AllowedFaviconExtensions = { ".ico", ".png", ".svg" };
@@ -25,11 +27,13 @@ public class SettingsController : Controller
     public SettingsController(
         ISettingsService settingsService,
         IValidator<UpdateSettingsCommand> validator,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        ChartColorService chartColors)
     {
         _settingsService = settingsService;
         _validator = validator;
         _environment = environment;
+        _chartColors = chartColors;
     }
 
     [HttpGet]
@@ -242,7 +246,36 @@ public class SettingsController : Controller
             return View("Index", model);
         }
 
+        await SaveColorsAsync(model, cancellationToken);
+
         TempData["SuccessMessage"] = "System settings and branding updated successfully.";
         return RedirectToAction(nameof(Index));
+    }
+
+    // Only colours that changed are written, and only for departments that exist
+    private async Task SaveColorsAsync(SettingsViewModel model, CancellationToken cancellationToken)
+    {
+        var current = await _chartColors.GetAsync();
+        var changes = new Dictionary<string, string>();
+
+        foreach (var department in current.Departments)
+        {
+            if (model.DepartmentColors.TryGetValue(department.Id, out var color) && ChartColors.IsColor(color)
+                && !string.Equals(color, department.Color, StringComparison.OrdinalIgnoreCase))
+            {
+                changes[ChartColors.DepartmentPrefix + department.Id.ToString("N")] = color;
+            }
+        }
+
+        foreach (var status in current.Statuses)
+        {
+            if (model.AttendanceColors.TryGetValue(status.Key, out var color) && ChartColors.IsColor(color)
+                && !string.Equals(color, status.Color, StringComparison.OrdinalIgnoreCase))
+            {
+                changes[ChartColors.AttendancePrefix + status.Key] = color;
+            }
+        }
+
+        await _settingsService.SetValuesAsync(changes, cancellationToken);
     }
 }

@@ -11,6 +11,9 @@ public sealed record ChartSpec(string Title, string Type, string[] Labels, Chart
     public string Width { get; init; } = "col-xl-6";
     public string? Note { get; init; }
     public bool Money { get; init; }
+    public int Height { get; init; } = 300;
+    /// <summary>One colour per bar, taken from Colors in the order of Labels.</summary>
+    public bool Distributed { get; init; }
     public string[]? Colors { get; init; }
 
     public bool HasData => Series.Any(s => s.Data.Any(v => v != 0));

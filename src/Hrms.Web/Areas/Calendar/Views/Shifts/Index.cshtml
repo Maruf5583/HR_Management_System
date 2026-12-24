@@ -153,7 +153,7 @@
 }
 else
 {
-    <div class="row g-4 align-items-start" id="shiftsGrid">
+    <div class="row g-4 align-items-start" id="shiftsGrid" data-paginate>
         @foreach (var s in Model.Shifts)
         {
             var v = s.CurrentVersion;

@@ -3,6 +3,7 @@
     ViewData["Title"] = $"Monthly Attendance - {new DateTime(Model.Year, Model.Month, 1):MMMM yyyy}";
     ViewData["Subtitle"] = $"Overview of daily attendance records across all employees for {new DateTime(Model.Year, Model.Month, 1):MMMM yyyy}";
     var hasActiveFilters = !string.IsNullOrEmpty(Model.SearchTerm);
+    var departmentChart = (IReadOnlyList<Hrms.Web.Infrastructure.ChartSpec>)ViewData["Charts"]!;
 }
 
 <!-- Action Bar (Right-Aligned, Clean Text Only, No Redundant Headings) -->
@@ -18,7 +19,7 @@
     <!-- Search Input -->
     <div class="table-search-box">
         <i class="bi bi-search search-icon"></i>
-        <input type="text" name="search" class="table-search-input" value="@Model.SearchTerm" placeholder="Search employee by name or code..." onkeydown="if(event.key==='Enter'){ this.form.submit(); }" />
+        <input type="text" name="search" class="table-search-input" value="@Model.SearchTerm" placeholder="Search employee by name or code..." data-live-search />
     </div>
 
     <!-- Month Dropdown Pill -->
@@ -68,6 +69,8 @@
         <span><strong>@Model.Employees.Count</strong> employees</span>
     </div>
 </form>
+
+<partial name="_ChartPanels" model="departmentChart" />
 
 <!-- Monthly Matrix Card -->
 <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px; border: 1px solid #eaecf0 !important; overflow: hidden;">

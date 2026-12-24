@@ -1,9 +1,11 @@
 @model Hrms.Web.Models.HomeDashboardViewModel
 @using Hrms.Web.Infrastructure
+@inject ChartColorService ColorService
 @{
     ViewData["Title"] = "Dashboard";
     var userInitial = !string.IsNullOrEmpty(CurrentUser.Email) ? CurrentUser.Email.Substring(0, 1).ToUpper() : "U";
     var m = Model.ManagementDashboard;
+    var colors = await ColorService.GetAsync();
 }
 
 @if (Model.CanSwitchDashboard)
@@ -25,28 +27,28 @@
     var totalStatusCount = m.TodayPresent + m.TodayLate + m.TodayHalfDay + m.TodayAbsent + m.TodayOnLeave + m.TodayWeekendOrHoliday;
     var segments = new (string Name, string Key, int Count, string Color)[]
     {
-        ("Present", "Present", m.TodayPresent, "#25a194"),
-        ("Late", "Late", m.TodayLate, "#ff7a2c"),
-        ("Half Day", "HalfDay", m.TodayHalfDay, "#ab0ce0"),
-        ("Absent", "Absent", m.TodayAbsent, "#dc2626"),
-        ("On Leave", "OnLeave", m.TodayOnLeave, "#04b4ff"),
-        ("Off / Holiday", "Weekend", m.TodayWeekendOrHoliday, "#00c31d")
+        ("Present", "Present", m.TodayPresent, colors.Status("Present")),
+        ("Late", "Late", m.TodayLate, colors.Status("Late")),
+        ("Half Day", "HalfDay", m.TodayHalfDay, colors.Status("HalfDay")),
+        ("Absent", "Absent", m.TodayAbsent, colors.Status("Absent")),
+        ("On Leave", "OnLeave", m.TodayOnLeave, colors.Status("OnLeave")),
+        ("Off / Holiday", "Weekend", m.TodayWeekendOrHoliday, colors.Status("Off"))
     };
 
     var dashboardCharts = new ChartSpec[]
     {
         new("Monthly Attendance", "stacked", m.MonthlyAttendance.Select(p => p.Label).ToArray(), new[]
         {
-            new ChartSeries("Present", m.MonthlyAttendance.Select(p => (decimal)p.First).ToArray(), "#25a194"),
-            new ChartSeries("Late", m.MonthlyAttendance.Select(p => (decimal)p.Second).ToArray(), "#ff7a2c")
+            new ChartSeries("Present", m.MonthlyAttendance.Select(p => (decimal)p.First).ToArray(), colors.Status("Present")),
+            new ChartSeries("Late", m.MonthlyAttendance.Select(p => (decimal)p.Second).ToArray(), colors.Status("Late"))
         }) { Width = "col-xl-8", Note = "Last 12 months" },
         Hrms.Web.Infrastructure.ReportCharts.Donut("Employees by Department", "Employees",
             m.DepartmentHeadcount.Select(p => p.Label).ToArray(),
-            m.DepartmentHeadcount.Select(p => (decimal)p.First).ToArray(), null) with { Width = "col-xl-4" },
+            m.DepartmentHeadcount.Select(p => (decimal)p.First).ToArray(), colors.ForDepartments(m.DepartmentHeadcount.Select(p => p.Label))) with { Width = "col-xl-4" },
         new("Present vs Absent", "area", m.DailyTrend.Select(p => p.Label).ToArray(), new[]
         {
-            new ChartSeries("Present", m.DailyTrend.Select(p => (decimal)p.First).ToArray(), "#25a194"),
-            new ChartSeries("Absent", m.DailyTrend.Select(p => (decimal)p.Second).ToArray(), "#ff7a2c")
+            new ChartSeries("Present", m.DailyTrend.Select(p => (decimal)p.First).ToArray(), colors.Status("Present")),
+            new ChartSeries("Absent", m.DailyTrend.Select(p => (decimal)p.Second).ToArray(), colors.Status("Absent"))
         }) { Width = "col-12", Note = "Last 14 days" }
     };
 

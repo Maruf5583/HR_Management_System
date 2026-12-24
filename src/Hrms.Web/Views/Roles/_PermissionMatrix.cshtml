@@ -1,0 +1,141 @@
+@model (IReadOnlyList<string> All, ICollection<string> Selected, bool Locked)
+@{
+    var modules = Model.All.GroupBy(p => p.Split('.')[0]).ToList();
+
+    (string Name, string Icon) Module(string key) => key switch
+    {
+        "users" => ("Users", "bi-people"),
+        "roles" => ("Roles", "bi-shield-check"),
+        "employees" => ("Employees", "bi-person-vcard"),
+        "attendance" => ("Attendance", "bi-calendar-check"),
+        "shifts" => ("Shifts", "bi-clock-history"),
+        "holidays" => ("Holidays", "bi-calendar-heart"),
+        "leave" => ("Leave", "bi-briefcase"),
+        "payroll" => ("Payroll", "bi-cash-coin"),
+        "assets" => ("Assets", "bi-laptop"),
+        "reports" => ("Reports", "bi-bar-chart"),
+        "settings" => ("Settings", "bi-gear"),
+        "audit" => ("Audit log", "bi-journal-text"),
+        _ => (key, "bi-folder2")
+    };
+
+    string Label(string permission) => permission switch
+    {
+        "users.manage" => "Manage user accounts",
+        "roles.manage" => "Manage roles and permissions",
+        "employees.view" => "View all employees",
+        "employees.manage" => "Add and edit employees",
+        "employees.view_nid" => "See national ID numbers",
+        "employees.view_own" => "View own profile",
+        "attendance.view_own" => "View own attendance",
+        "attendance.view_all" => "View everyone's attendance",
+        "attendance.manage" => "Record and correct attendance",
+        "shifts.manage" => "Manage shifts and rosters",
+        "shifts.view_own" => "View own shift",
+        "holidays.view" => "View holidays",
+        "leave.view_own" => "View own leave",
+        "leave.view_all" => "View everyone's leave",
+        "leave.manage" => "Manage leave types and balances",
+        "leave.apply" => "Apply for leave",
+        "leave.approve" => "Approve or reject leave",
+        "payroll.view_own" => "View own payslips",
+        "payroll.view_all" => "View all payslips",
+        "payroll.generate" => "Generate payroll",
+        "payroll.publish" => "Publish payslips",
+        "assets.view_own" => "View own assets",
+        "assets.manage" => "Manage assets",
+        "reports.view" => "View reports",
+        "settings.manage" => "Change system settings",
+        "audit.view" => "View the audit log",
+        _ => permission
+    };
+}
+
+<div class="perm-toolbar">
+    <div>
+        <h6 class="fw-bold mb-0">Permissions</h6>
+        <span class="text-muted small"><span id="permTotal" class="fw-bold text-primary">@Model.All.Count(Model.Selected.Contains)</span> of @Model.All.Count selected</span>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <input type="search" id="permSearch" class="form-control form-control-sm perm-search" placeholder="Search permissions" aria-label="Search permissions" />
+        @if (!Model.Locked)
+        {
+            <button type="button" class="btn btn-sm btn-outline-primary" data-perm-all="true">Select all</button>
+            <button type="button" class="btn btn-sm btn-light border" data-perm-all="false">Clear</button>
+        }
+    </div>
+</div>
+
+<div class="perm-grid">
+    @foreach (var module in modules)
+    {
+        var info = Module(module.Key);
+        <section class="perm-box">
+            <header>
+                <span class="perm-icon"><i class="bi @info.Icon"></i></span>
+                <span class="perm-title">@info.Name</span>
+                <span class="perm-count"></span>
+                <input type="checkbox" class="form-check-input perm-module" aria-label="Select all @info.Name permissions" disabled="@Model.Locked" />
+            </header>
+            @foreach (var permission in module)
+            {
+                <label class="perm-row">
+                    <span>@Label(permission)</span>
+                    <span class="form-check form-switch m-0">
+                        <input class="form-check-input perm-check" type="checkbox" name="SelectedPermissions" value="@permission"
+                               checked="@Model.Selected.Contains(permission)" disabled="@Model.Locked" />
+                    </span>
+                </label>
+            }
+        </section>
+    }
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const boxes = [...document.querySelectorAll('.perm-box')];
+        const checks = box => [...box.querySelectorAll('.perm-check')];
+
+        function refresh() {
+            boxes.forEach(box => {
+                const all = checks(box), on = all.filter(c => c.checked).length;
+                box.querySelector('.perm-count').textContent = on + '/' + all.length;
+                const head = box.querySelector('.perm-module');
+                head.checked = on === all.length;
+                head.indeterminate = on > 0 && on < all.length;
+                box.classList.toggle('has-selection', on > 0);
+            });
+            document.getElementById('permTotal').textContent = document.querySelectorAll('.perm-check:checked').length;
+        }
+
+        boxes.forEach(box => {
+            box.querySelector('.perm-module').addEventListener('change', e => {
+                checks(box).forEach(c => c.checked = e.target.checked);
+                refresh();
+            });
+            checks(box).forEach(c => c.addEventListener('change', refresh));
+        });
+
+        document.querySelectorAll('[data-perm-all]').forEach(button => button.addEventListener('click', () => {
+            document.querySelectorAll('.perm-check').forEach(c => c.checked = button.dataset.permAll === 'true');
+            refresh();
+        }));
+
+        document.getElementById('permSearch').addEventListener('input', e => {
+            const query = e.target.value.trim().toLowerCase();
+            boxes.forEach(box => {
+                const title = box.querySelector('.perm-title').textContent.toLowerCase();
+                let shown = 0;
+                box.querySelectorAll('.perm-row').forEach(row => {
+                    const match = !query || title.includes(query) || row.textContent.toLowerCase().includes(query)
+                        || row.querySelector('input').value.includes(query);
+                    row.classList.toggle('d-none', !match);
+                    if (match) shown++;
+                });
+                box.classList.toggle('d-none', shown === 0);
+            });
+        });
+
+        refresh();
+    });
+</script>

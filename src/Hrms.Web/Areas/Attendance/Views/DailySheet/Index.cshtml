@@ -154,7 +154,7 @@
                             for (int i = 0; i < Model.Items.Count; i++)
                             {
                                 var item = Model.Items[i];
-                                <tr class="daily-sheet-row @(item.IsReadonly ? "table-light" : "")" data-emp="@item.FullName.ToLowerInvariant() @item.EmployeeCode.ToLowerInvariant() @(item.ShiftName?.ToLowerInvariant() ?? "")" data-status="@item.Status">
+                                <tr class="daily-sheet-row @(item.IsReadonly ? "table-light" : "")" data-emp="@item.FullName.ToLowerInvariant() @item.EmployeeCode.ToLowerInvariant() @(item.ShiftName?.ToLowerInvariant() ?? "")" data-status="@(item.NotInYet ? "NotIn" : item.Status.ToString())">
                                     <td class="ps-4 py-3">
                                         <input type="hidden" name="Items[@i].EmployeeId" value="@item.EmployeeId" />
                                         <div class="fw-semibold text-dark">@item.FullName</div>
@@ -205,7 +205,7 @@
                                         }
                                     </td>
                                     <td class="text-center">
-                                        <partial name="_StatusChip" model="@item.Status.ToString()" />
+                                        <partial name="_StatusChip" model='@(item.NotInYet ? "Not in yet" : item.Status.ToString())' />
                                     </td>
                                     <td>
                                         @if (item.WorkedMinutes > 0 || item.LateMinutes > 0)

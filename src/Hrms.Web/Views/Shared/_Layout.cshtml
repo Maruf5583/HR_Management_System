@@ -513,6 +513,8 @@
     }
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@@3.54.1/dist/apexcharts.min.js"></script>
     <script src="~/js/hrms-charts.js" asp-append-version="true"></script>
+    @* after the page scripts, so their filters have run once *@
+    <script src="~/js/hrms-lists.js" asp-append-version="true" defer></script>
 
     <!-- Global Confirmation Modal -->
     <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-hidden="true" style="white-space: normal;">

@@ -9,200 +9,202 @@
     var currentForEdit = pendingBank ?? activeBank;
 }
 
-<!-- Top Unified Self-Service Hub Navigation Tabs -->
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-    <div class="d-inline-flex p-1 bg-white border rounded-3 shadow-xs" style="border-color: #eaecf0 !important;">
-        <a class="btn btn-sm btn-primary text-white rounded-2 px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5 shadow-xs"
-           asp-area="Employees" asp-controller="Employees" asp-action="MyProfile">
-            <span>Personal Profile</span>
-        </a>
-        @if (CurrentUser.HasPermission(Permissions.Assets.ViewOwn))
-        {
-            <a class="btn btn-sm btn-link text-secondary text-decoration-none rounded-2 px-3 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5"
-               asp-area="Assets" asp-controller="Assets" asp-action="My">
-                <span>My Assets</span>
-            </a>
-        }
-        @if (CurrentUser.HasPermission(Permissions.Attendance.ViewOwn))
-        {
-            <a class="btn btn-sm btn-link text-secondary text-decoration-none rounded-2 px-3 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5"
-               asp-area="Attendance" asp-controller="MyAttendance" asp-action="Index">
-                <span>My Attendance</span>
-            </a>
-        }
-        @if (CurrentUser.HasPermission(Permissions.Leave.ViewOwn))
-        {
-            <a class="btn btn-sm btn-link text-secondary text-decoration-none rounded-2 px-3 py-1.5 fw-medium d-inline-flex align-items-center gap-1.5"
-               asp-area="Leave" asp-controller="MyLeave" asp-action="Index">
-                <span>My Leave</span>
-            </a>
-        }
+@{
+    var insights = (ProfileInsights)ViewBag.Insights;
+    var dashboard = insights.Dashboard;
+    var months = (DateTime.Today.Year - Model.JoinDate.Year) * 12 + DateTime.Today.Month - Model.JoinDate.Month - (DateTime.Today.Day < Model.JoinDate.Day ? 1 : 0);
+    var tenure = months < 1 ? "Less than a month" : months < 12 ? $"{months} mo" : $"{months / 12} yr {months % 12} mo";
+
+    var checks = new (string Label, bool Done)[]
+    {
+        ("Profile photo", !string.IsNullOrWhiteSpace(Model.PhotoKey)),
+        ("Phone number", !string.IsNullOrWhiteSpace(Model.Phone)),
+        ("Work email", !string.IsNullOrWhiteSpace(Model.Email)),
+        ("Date of birth", Model.DateOfBirth.HasValue),
+        ("Gender", !string.IsNullOrWhiteSpace(Model.Gender)),
+        ("Address", !string.IsNullOrWhiteSpace(Model.Address)),
+        ("Emergency contact", !string.IsNullOrWhiteSpace(Model.EmergencyContactName) && !string.IsNullOrWhiteSpace(Model.EmergencyContactPhone)),
+        ("Approved bank account", activeBank != null)
+    };
+    var completion = (int)Math.Round(100.0 * checks.Count(c => c.Done) / checks.Length);
+}
+
+<div class="pf-card">
+    <div class="pf-cover"></div>
+    <div class="pf-body">
+        <div class="pf-avatar">
+            @if (!string.IsNullOrWhiteSpace(Model.PhotoKey))
+            {
+                <img src="/uploads/@Model.PhotoKey" alt="@Model.FullName" />
+            }
+            else
+            {
+                <span>@initials.ToUpper()</span>
+            }
+            <button type="button" class="pf-camera" data-bs-toggle="modal" data-bs-target="#uploadPhotoModal" title="Upload photo" aria-label="Upload photo">
+                <i class="bi bi-camera-fill"></i>
+            </button>
+        </div>
+        <div class="pf-name">
+            <h2>@Model.FullName <span class="pf-status">@(Model.Status == EmployeeStatus.OnNotice ? "On Notice" : Model.Status.ToString())</span></h2>
+            <p>@Model.DesignationTitle &middot; @Model.DepartmentName</p>
+        </div>
+        <dl class="pf-meta">
+            <div><dt><i class="bi bi-person-badge"></i> Employee ID</dt><dd>@Model.EmployeeCode</dd></div>
+            <div><dt><i class="bi bi-envelope"></i> Email</dt><dd title="@Model.Email">@(Model.Email ?? "—")</dd></div>
+            <div><dt><i class="bi bi-telephone"></i> Phone</dt><dd>@(Model.Phone ?? "—")</dd></div>
+            <div><dt><i class="bi bi-calendar3"></i> Joined</dt><dd>@Model.JoinDate.ToString("dd MMM yyyy")</dd></div>
+            <div><dt><i class="bi bi-hourglass-split"></i> With us</dt><dd>@tenure</dd></div>
+        </dl>
     </div>
-    <span class="badge bg-light text-secondary border font-monospace px-3 py-1.5" style="border-color: #d0d5dd !important;">@Model.EmployeeCode</span>
 </div>
 
-<div class="row g-4">
-    <!-- Left Column: Profile Card -->
-    <div class="col-lg-4">
-        <div class="card border-0 shadow-xs mb-4" style="border-radius: 14px; border: 1px solid #eaecf0 !important; background: #ffffff; overflow: hidden;">
-            <!-- Top Gradient Accent Banner -->
-            <div style="height: 64px; background: linear-gradient(135deg, #e6f7f5 0%, #d5f1ed 100%); border-bottom: 1px solid #eaecf0;"></div>
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <a class="profile-stat" asp-area="Attendance" asp-controller="MyAttendance" asp-action="Index">
+            <span class="profile-stat-icon teal"><i class="bi bi-calendar-check"></i></span>
+            <span><small>Days present this month</small><strong>@(dashboard?.ShiftOverview.DaysPresentThisMonth ?? 0) <em>/ @(dashboard?.ShiftOverview.TotalWorkingDaysThisMonth ?? 0)</em></strong></span>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a class="profile-stat" asp-area="Attendance" asp-controller="MyAttendance" asp-action="Index">
+            <span class="profile-stat-icon orange"><i class="bi bi-alarm"></i></span>
+            <span><small>On time arrival</small><strong>@(dashboard == null || dashboard.ShiftOverview.DaysPresentThisMonth == 0 ? "—" : dashboard.ShiftOverview.OnTimeArrivalRate.ToString("0.#") + "%")</strong></span>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a class="profile-stat" asp-area="Leave" asp-controller="MyLeave" asp-action="Index">
+            <span class="profile-stat-icon purple"><i class="bi bi-airplane"></i></span>
+            <span><small>Leave days remaining</small><strong>@((dashboard?.LeaveSummary.TotalRemaining ?? 0).ToString("0.#")) <em>/ @((dashboard?.LeaveSummary.TotalEntitled ?? 0).ToString("0.#"))</em></strong></span>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a class="profile-stat" asp-area="Assets" asp-controller="Assets" asp-action="My">
+            <span class="profile-stat-icon blue"><i class="bi bi-laptop"></i></span>
+            <span><small>Assets with me</small><strong>@insights.Assets.Count</strong></span>
+        </a>
+    </div>
+</div>
 
-            <div class="card-body p-4 pt-0 text-center">
-                <!-- Avatar overlapping the banner -->
-                <div class="position-relative d-inline-block mx-auto mb-2" style="margin-top: -42px;">
-                    @if (!string.IsNullOrWhiteSpace(Model.PhotoKey))
-                    {
-                        <img src="/uploads/@Model.PhotoKey" alt="@Model.FullName" class="rounded-circle border shadow-xs" style="width: 88px; height: 88px; object-fit: cover; border: 3px solid #ffffff !important;" />
-                    }
-                    else
-                    {
-                        <div class="rounded-circle bg-primary-subtle text-primary border d-flex align-items-center justify-content-center fw-bold shadow-xs mx-auto" style="width: 88px; height: 88px; font-size: 2rem; border: 3px solid #ffffff !important;">
-                            @initials.ToUpper()
+<div class="profile-tabs" role="tablist">
+    <button type="button" class="active" data-bs-toggle="pill" data-bs-target="#profile-overview" id="tab-overview" role="tab">Overview</button>
+    <button type="button" data-bs-toggle="pill" data-bs-target="#profile-personal" id="tab-personal" role="tab">Personal &amp; Contact</button>
+    <button type="button" data-bs-toggle="pill" data-bs-target="#profile-job" id="tab-job" role="tab">Job &amp; Salary</button>
+    <button type="button" data-bs-toggle="pill" data-bs-target="#profile-bank" id="tab-bank" role="tab">Bank@(pendingBank != null ? " (pending)" : "")</button>
+</div>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="profile-overview" role="tabpanel">
+        <partial name="_ChartPanels" model="insights.Charts" />
+
+        <div class="row g-3">
+            <div class="col-xl-5">
+                <div class="panel h-100">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Profile completion</h2>
+                        <strong class="text-primary">@completion%</strong>
+                    </div>
+                    <div class="panel-body">
+                        <div class="progress mb-3" style="height: 8px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: @completion%;"></div>
                         </div>
-                    }
-                </div>
-
-                <h5 class="fw-semibold mb-0.5 text-dark">@Model.FullName</h5>
-                <div class="text-muted small mb-2">@Model.DesignationTitle</div>
-                <div class="mb-3">
-                    @switch (Model.Status)
-                    {
-                        case EmployeeStatus.Active:
-                            <span class="badge-status-dot badge-status-active">Active</span>
-                            break;
-                        case EmployeeStatus.OnNotice:
-                            <span class="badge-status-dot badge-status-warning">On Notice</span>
-                            break;
-                        case EmployeeStatus.Resigned:
-                            <span class="badge-status-dot badge-status-neutral">Resigned</span>
-                            break;
-                        case EmployeeStatus.Terminated:
-                            <span class="badge-status-dot badge-status-danger">Terminated</span>
-                            break;
-                    }
-                </div>
-
-                <div class="d-flex justify-content-center gap-2 mb-3">
-                    <button type="button" class="btn btn-sm btn-light border text-secondary px-3 py-1.5 fw-medium rounded-3 shadow-xs d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#uploadPhotoModal" style="border-color: #d0d5dd !important;">
-                        <i class="bi bi-camera"></i>
-                        <span>@(string.IsNullOrWhiteSpace(Model.PhotoKey) ? "Upload Photo" : "Change Photo")</span>
-                    </button>
-                    @if (!string.IsNullOrWhiteSpace(Model.PhotoKey))
-                    {
-                        <form asp-action="RemovePhoto" asp-route-id="@Model.EmployeeId" method="post" class="d-inline" data-confirm="Are you sure you want to remove your profile photo?" data-confirm-title="Remove Profile Photo" data-confirm-btn="Remove Photo">
-                            <button type="submit" class="btn btn-sm btn-light border text-danger p-1 px-2.5 rounded-3 shadow-xs" title="Remove Photo" style="border-color: #d0d5dd !important;">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
-                    }
-                </div>
-
-                <!-- Structured Organizational Summary Box -->
-                <div class="p-3 rounded-3 text-start mb-3" style="background: #f8fafc; border: 1px solid #eaecf0;">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="text-muted small">Department:</span>
-                        <span class="fw-semibold text-dark small">@Model.DepartmentName</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="text-muted small">Grade:</span>
-                        <span class="fw-semibold text-dark small">@Model.GradeLevel (@Model.GradeCode)</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="text-muted small">Employment:</span>
-                        <span class="badge bg-light text-secondary border fw-medium" style="font-size: 0.72rem;">@Model.EmploymentType</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted small">Base Salary:</span>
-                        <span class="fw-bold text-success font-monospace small">@Model.Salary.ToString("C2")</span>
+                        <ul class="profile-checks">
+                            @foreach (var check in checks)
+                            {
+                                <li class="@(check.Done ? "done" : "")"><i class="bi @(check.Done ? "bi-check-circle-fill" : "bi-circle")"></i> @check.Label</li>
+                            }
+                        </ul>
                     </div>
                 </div>
-
-                <!-- Profile Completion Indicator -->
-                <div class="text-start p-2.5 border rounded-3 bg-white" style="border-color: #eaecf0 !important;">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-semibold text-dark small" style="font-size: 0.78rem;">Profile Verification</span>
-                        <span class="fw-bold text-primary small" style="font-size: 0.78rem;">100%</span>
+            </div>
+            <div class="col-xl-7">
+                <div class="panel h-100">
+                    <div class="panel-head">
+                        <h2 class="panel-title">Assets with me</h2>
+                        <a class="small" asp-area="Assets" asp-controller="Assets" asp-action="My">View all</a>
                     </div>
-                    <div class="progress" style="height: 5px; background-color: #f2f4f7; border-radius: 9999px;">
-                        <div class="progress-bar rounded-pill bg-success" role="progressbar" style="width: 100%;"></div>
+                    <div class="panel-body">
+                        @if (insights.Assets.Count == 0)
+                        {
+                            <div class="chart-empty">No equipment is assigned to you.</div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead><tr><th>Asset</th><th>Category</th><th>Serial number</th><th>Since</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var asset in insights.Assets)
+                                        {
+                                            <tr>
+                                                <td><strong>@asset.Name</strong><div class="small text-muted">@asset.AssetTag</div></td>
+                                                <td>@asset.Category</td>
+                                                <td class="font-monospace small">@(asset.SerialNumber ?? "—")</td>
+                                                <td class="small">@asset.AssignedAtUtc.ToString("dd MMM yyyy")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Right Column: Details & Information -->
-    <div class="col-lg-8">
-        <!-- Personal Information -->
-        <div class="card border-0 shadow-xs mb-4" style="border-radius: 14px; border: 1px solid #eaecf0 !important; background: #ffffff;">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center" style="border-color: #eaecf0 !important;">
-                <h6 class="fw-semibold mb-0 text-dark">Personal Information</h6>
-                <button type="button" class="btn btn-sm btn-light border text-secondary px-3 py-1.5 fw-medium rounded-3 shadow-xs d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#editPersonalModal" style="border-color: #d0d5dd !important;">
-                    <i class="bi bi-pencil-square"></i>
-                    <span>Edit Personal Details</span>
-                </button>
+    <div class="tab-pane fade" id="profile-personal" role="tabpanel">
+        <div class="panel mb-3">
+            <div class="panel-head">
+                <h2 class="panel-title">Personal information</h2>
+                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal" data-bs-target="#editPersonalModal"><i class="bi bi-pencil-square"></i> Edit Personal Details</button>
             </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Date of Birth</small>
-                        <span class="fw-semibold text-dark">@(Model.DateOfBirth?.ToString("dd MMMM yyyy") ?? "Not recorded")</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Gender</small>
-                        <span class="fw-semibold text-dark">@(Model.Gender ?? "Not recorded")</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Join Date</small>
-                        <span class="fw-semibold text-dark">@Model.JoinDate.ToString("dd MMMM yyyy")</span>
-                    </div>
+            <div class="panel-body">
+                <dl class="profile-facts">
+                    <div><dt>Date of birth</dt><dd>@(Model.DateOfBirth?.ToString("dd MMMM yyyy") ?? "Not recorded")</dd></div>
+                    <div><dt>Gender</dt><dd>@(Model.Gender ?? "Not recorded")</dd></div>
+                    <div class="wide"><dt>Residential address</dt><dd>@(string.IsNullOrWhiteSpace(Model.Address) ? "No address specified" : Model.Address)</dd></div>
+                </dl>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Contact &amp; emergency</h2>
+                <button type="button" class="btn btn-sm btn-light border" data-bs-toggle="modal" data-bs-target="#editContactModal"><i class="bi bi-pencil-square"></i> Edit Contact Details</button>
+            </div>
+            <div class="panel-body">
+                <dl class="profile-facts">
+                    <div><dt>Work email</dt><dd>@(Model.Email ?? "No email provided")</dd></div>
+                    <div><dt>Phone number</dt><dd>@(Model.Phone ?? "No phone provided")</dd></div>
+                    <div><dt>Emergency contact person</dt><dd>@(Model.EmergencyContactName ?? "Not specified")</dd></div>
+                    <div><dt>Emergency contact phone</dt><dd>@(Model.EmergencyContactPhone ?? "Not specified")</dd></div>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="profile-job" role="tabpanel">
+        <div class="panel">
+            <div class="panel-head"><h2 class="panel-title">Job &amp; salary</h2></div>
+            <div class="panel-body">
+                <dl class="profile-facts">
+                    <div><dt>Department</dt><dd>@Model.DepartmentName</dd></div>
+                    <div><dt>Designation</dt><dd>@Model.DesignationTitle</dd></div>
+                    <div><dt>Grade</dt><dd>@Model.GradeLevel (@Model.GradeCode)</dd></div>
+                    <div><dt>Employment type</dt><dd>@Model.EmploymentType</dd></div>
+                    <div><dt>Base salary</dt><dd class="text-success">@Model.Salary.ToString("C2")</dd></div>
+                    <div><dt>Shift</dt><dd>@(dashboard == null ? "—" : $"{dashboard.ShiftOverview.ShiftName} ({dashboard.ShiftOverview.TimingFormatted})")</dd></div>
+                    <div><dt>Join date</dt><dd>@Model.JoinDate.ToString("dd MMMM yyyy")</dd></div>
                     @if (Model.ExitDate.HasValue)
                     {
-                        <div class="col-sm-6">
-                            <small class="text-muted d-block text-danger" style="font-size: 0.76rem;">Exit Date</small>
-                            <span class="fw-bold text-danger">@Model.ExitDate.Value.ToString("dd MMMM yyyy")</span>
-                        </div>
+                        <div><dt>Exit date</dt><dd class="text-danger">@Model.ExitDate.Value.ToString("dd MMMM yyyy")</dd></div>
                     }
-                    <div class="col-12">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Residential Address</small>
-                        <span class="fw-semibold text-dark">@(string.IsNullOrWhiteSpace(Model.Address) ? "No address specified" : Model.Address)</span>
-                    </div>
-                </div>
+                </dl>
             </div>
         </div>
+    </div>
 
-        <!-- Contact Information -->
-        <div class="card border-0 shadow-xs mb-4" style="border-radius: 14px; border: 1px solid #eaecf0 !important; background: #ffffff;">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center" style="border-color: #eaecf0 !important;">
-                <h6 class="fw-semibold mb-0 text-dark">Contact & Emergency Details</h6>
-                <button type="button" class="btn btn-sm btn-light border text-secondary px-3 py-1.5 fw-medium rounded-3 shadow-xs d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#editContactModal" style="border-color: #d0d5dd !important;">
-                    <i class="bi bi-pencil-square"></i>
-                    <span>Edit Contact Details</span>
-                </button>
-            </div>
-            <div class="card-body p-4">
-                <div class="row g-3">
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Work Email</small>
-                        <span class="fw-semibold text-dark">@(Model.Email ?? "No email provided")</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Phone Number</small>
-                        <span class="fw-semibold text-dark">@(Model.Phone ?? "No phone provided")</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Emergency Contact Person</small>
-                        <span class="fw-semibold text-dark">@(Model.EmergencyContactName ?? "Not specified")</span>
-                    </div>
-                    <div class="col-sm-6">
-                        <small class="text-muted d-block" style="font-size: 0.76rem;">Emergency Contact Phone</small>
-                        <span class="fw-semibold text-dark">@(Model.EmergencyContactPhone ?? "Not specified")</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+    <div class="tab-pane fade" id="profile-bank" role="tabpanel">
         <!-- Bank Details Section -->
         <div class="card border-0 shadow-xs" style="border-radius: 14px; border: 1px solid #eaecf0 !important; background: #ffffff;">
             <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center" style="border-color: #eaecf0 !important;">
@@ -373,6 +375,11 @@
     </div>
 </div>
 
+@if (!string.IsNullOrWhiteSpace(Model.PhotoKey))
+{
+    <form asp-action="RemovePhoto" asp-route-id="@Model.EmployeeId" method="post" id="removePhotoForm" data-confirm="Are you sure you want to remove your profile photo?" data-confirm-title="Remove Profile Photo" data-confirm-btn="Remove Photo"></form>
+}
+
 <!-- Upload Profile Photo Modal -->
 <div class="modal fade" id="uploadPhotoModal" tabindex="-1" aria-labelledby="uploadPhotoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -393,6 +400,10 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top py-2">
+                    @if (!string.IsNullOrWhiteSpace(Model.PhotoKey))
+                    {
+                        <button type="submit" form="removePhotoForm" class="btn btn-link text-danger me-auto">Remove current photo</button>
+                    }
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-upload me-1"></i> Upload Photo
@@ -487,3 +498,16 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Keep the open tab after saving a form on it
+        (function () {
+            const key = 'hrms-profile-tab';
+            const tabs = document.querySelectorAll('.profile-tabs button');
+            tabs.forEach(tab => tab.addEventListener('shown.bs.tab', () => sessionStorage.setItem(key, tab.id)));
+            const last = document.getElementById(sessionStorage.getItem(key) || '');
+            if (last) bootstrap.Tab.getOrCreateInstance(last).show();
+        })();
+    </script>
+}

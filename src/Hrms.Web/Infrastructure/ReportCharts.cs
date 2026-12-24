@@ -15,7 +15,7 @@ public static class ReportCharts
     private const string Navy = "#2b55ff";
     private const string Grey = "#9aa4b2";
 
-    public static IReadOnlyList<ChartSpec> Attendance(AttendanceReportSummaryDto summary)
+    public static IReadOnlyList<ChartSpec> Attendance(AttendanceReportSummaryDto summary, ChartColors colors)
     {
         var days = summary.Items.GroupBy(x => x.WorkDate).OrderBy(g => g.Key).TakeLast(31).ToList();
         var departments = summary.Items.GroupBy(x => x.DepartmentName).OrderBy(g => g.Key).ToList();
@@ -28,24 +28,24 @@ public static class ReportCharts
             Donut("Attendance by status", "Records",
                 new[] { "Present", "Late", "Half Day", "Absent", "On Leave", "Holiday", "Weekend" },
                 new decimal[] { summary.PresentCount, summary.LateCount, summary.HalfDayCount, summary.AbsentCount, summary.OnLeaveCount, summary.HolidayCount, summary.WeekendCount },
-                new[] { Teal, Orange, Purple, Red, Blue, Green, Grey }) with { Width = "col-xl-4" },
+                new[] { colors.Status("Present"), colors.Status("Late"), colors.Status("HalfDay"), colors.Status("Absent"), colors.Status("OnLeave"), colors.Status("Off"), Grey }) with { Width = "col-xl-4" },
             new ChartSpec("Daily attendance", "stacked", days.Select(g => g.Key.ToString("dd MMM")).ToArray(), new[]
             {
-                new ChartSeries("Present", CountBy(days, AttendanceStatus.Present), Teal),
-                new ChartSeries("Late", CountBy(days, AttendanceStatus.Late), Orange),
-                new ChartSeries("Absent", CountBy(days, AttendanceStatus.Absent), Red),
-                new ChartSeries("On Leave", CountBy(days, AttendanceStatus.OnLeave), Blue)
+                new ChartSeries("Present", CountBy(days, AttendanceStatus.Present), colors.Status("Present")),
+                new ChartSeries("Late", CountBy(days, AttendanceStatus.Late), colors.Status("Late")),
+                new ChartSeries("Absent", CountBy(days, AttendanceStatus.Absent), colors.Status("Absent")),
+                new ChartSeries("On Leave", CountBy(days, AttendanceStatus.OnLeave), colors.Status("OnLeave"))
             }) { Width = "col-xl-8", Note = "Up to the last 31 days in range" },
             new ChartSpec("Attendance by department", "bar", departments.Select(g => g.Key).ToArray(), new[]
             {
-                new ChartSeries("Present", CountBy(departments, AttendanceStatus.Present), Teal),
-                new ChartSeries("Late", CountBy(departments, AttendanceStatus.Late), Orange),
-                new ChartSeries("Absent", CountBy(departments, AttendanceStatus.Absent), Red)
+                new ChartSeries("Present", CountBy(departments, AttendanceStatus.Present), colors.Status("Present")),
+                new ChartSeries("Late", CountBy(departments, AttendanceStatus.Late), colors.Status("Late")),
+                new ChartSeries("Absent", CountBy(departments, AttendanceStatus.Absent), colors.Status("Absent"))
             }) { Width = "col-12" }
         };
     }
 
-    public static IReadOnlyList<ChartSpec> LeaveBalances(IReadOnlyList<LeaveBalanceReportItemDto> items)
+    public static IReadOnlyList<ChartSpec> LeaveBalances(IReadOnlyList<LeaveBalanceReportItemDto> items, ChartColors colors)
     {
         var types = items.GroupBy(x => x.LeaveTypeName).OrderBy(g => g.Key).ToList();
         var departments = items.GroupBy(x => x.DepartmentName).OrderBy(g => g.Key).ToList();
@@ -60,7 +60,7 @@ public static class ReportCharts
             new ChartSpec("Leave used by department", "hbar", departments.Select(g => g.Key).ToArray(), new[]
             {
                 new ChartSeries("Days used", departments.Select(g => g.Sum(x => x.Used)).ToArray(), Teal)
-            })
+            }) { Distributed = true, Colors = colors.ForDepartments(departments.Select(g => g.Key)) }
         };
     }
 
@@ -86,7 +86,7 @@ public static class ReportCharts
         };
     }
 
-    public static IReadOnlyList<ChartSpec> Employees(IReadOnlyList<EmployeeReportItemDto> items)
+    public static IReadOnlyList<ChartSpec> Employees(IReadOnlyList<EmployeeReportItemDto> items, ChartColors colors)
     {
         var departments = items.GroupBy(x => x.DepartmentName).OrderByDescending(g => g.Count()).ToList();
         var grades = items.GroupBy(x => x.GradeCode).OrderBy(g => g.Key).ToList();
@@ -97,14 +97,14 @@ public static class ReportCharts
             new ChartSpec("Headcount by department", "bar", departments.Select(g => g.Key).ToArray(), new[]
             {
                 new ChartSeries("Employees", departments.Select(g => (decimal)g.Count()).ToArray(), Teal)
-            }) { Width = "col-xl-8" },
+            }) { Distributed = true, Colors = colors.ForDepartments(departments.Select(g => g.Key)), Width = "col-xl-8" },
             Donut("Employment type", "Employees",
                 types.Select(g => g.Key.ToString()).ToArray(),
                 types.Select(g => (decimal)g.Count()).ToArray(), null) with { Width = "col-xl-4" },
             new ChartSpec("Monthly salary by department", "hbar", departments.Select(g => g.Key).ToArray(), new[]
             {
                 new ChartSeries("Salary", departments.Select(g => g.Sum(x => x.Salary)).ToArray(), Navy)
-            }) { Money = true, Note = "Grade salary of listed employees" },
+            }) { Distributed = true, Colors = colors.ForDepartments(departments.Select(g => g.Key)), Money = true, Note = "Grade salary of listed employees" },
             new ChartSpec("Monthly salary by grade", "bar", grades.Select(g => g.Key).ToArray(), new[]
             {
                 new ChartSeries("Salary", grades.Select(g => g.Sum(x => x.Salary)).ToArray(), Purple)
@@ -112,7 +112,7 @@ public static class ReportCharts
         };
     }
 
-    public static IReadOnlyList<ChartSpec> Assets(IReadOnlyList<AssetReportItemDto> items)
+    public static IReadOnlyList<ChartSpec> Assets(IReadOnlyList<AssetReportItemDto> items, ChartColors colors)
     {
         var statuses = items.GroupBy(x => x.Status).OrderBy(g => g.Key).ToList();
         var categories = items.GroupBy(x => x.Category).OrderByDescending(g => g.Count()).ToList();
@@ -131,7 +131,7 @@ public static class ReportCharts
             new ChartSpec("Assigned assets by department", "hbar", departments.Select(g => g.Key).ToArray(), new[]
             {
                 new ChartSeries("Assets", departments.Select(g => (decimal)g.Count()).ToArray(), Orange)
-            }) { Width = "col-xl-4" }
+            }) { Distributed = true, Colors = colors.ForDepartments(departments.Select(g => g.Key)), Width = "col-xl-4" }
         };
     }
 

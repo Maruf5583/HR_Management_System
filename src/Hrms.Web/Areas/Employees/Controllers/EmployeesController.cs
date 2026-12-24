@@ -1,4 +1,7 @@
-﻿using Hrms.Employees.Application.Models;
+﻿using Hrms.Assets.Application.Services;
+using Hrms.Web.Infrastructure;
+using Hrms.Reports.Application.Abstractions;
+using Hrms.Employees.Application.Models;
 using Hrms.Employees.Application.Services;
 using Hrms.Employees.Domain.Enums;
 using Hrms.Identity.Application.Models;
@@ -22,6 +25,9 @@ public class EmployeesController : Controller
     private readonly IRoleService _roleService;
     private readonly IBankDetailService _bankDetailService;
     private readonly ICurrentUser _currentUser;
+    private readonly IReportsQueryService _reportsQueryService;
+    private readonly IAssetService _assetService;
+    private readonly ChartColorService _chartColors;
 
     public EmployeesController(
         IEmployeeService employeeService,
@@ -30,7 +36,10 @@ public class EmployeesController : Controller
         IUserService userService,
         IRoleService roleService,
         IBankDetailService bankDetailService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IReportsQueryService reportsQueryService,
+        IAssetService assetService,
+        ChartColorService chartColors)
     {
         _employeeService = employeeService;
         _departmentService = departmentService;
@@ -39,6 +48,9 @@ public class EmployeesController : Controller
         _roleService = roleService;
         _bankDetailService = bankDetailService;
         _currentUser = currentUser;
+        _reportsQueryService = reportsQueryService;
+        _assetService = assetService;
+        _chartColors = chartColors;
     }
 
     [HttpGet]
@@ -106,6 +118,11 @@ public class EmployeesController : Controller
         }
 
         ViewBag.BankProfile = await _bankDetailService.GetEmployeeBankProfileAsync(employee.EmployeeId);
+        ViewBag.Insights = ProfileInsights.Build(
+            await _reportsQueryService.GetEmployeeDashboardAsync(employee.EmployeeId),
+            await _reportsQueryService.GetEmployeeAttendanceTrendAsync(employee.EmployeeId, 6),
+            await _assetService.GetMyAssetsAsync(employee.EmployeeId),
+            await _chartColors.GetAsync());
         return View(employee);
     }
 

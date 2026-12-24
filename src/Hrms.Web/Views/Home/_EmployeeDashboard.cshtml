@@ -377,7 +377,11 @@
 
                 <div class="workspace-card-body p-0">
                     @{
-                        var teamSample = Model.TeamMembers.Take(5).ToList();
+                        var teamSample = Model.TeamMembers.ToList();
+                        // The company's working days of the week, Sunday first (same order as the data).
+                        var teamWeek = Enumerable.Range(0, 7).Select(i => (DayOfWeek)i)
+                            .Where(d => !Model.Calendar.WeeklyOffDays.Contains(d))
+                            .ToList();
                     }
                     @if (teamSample.Count > 0)
                     {
@@ -386,11 +390,10 @@
                                 <thead style="background-color: #f8fafc; border-bottom: 1px solid #eaecf0;">
                                     <tr class="text-secondary small fw-semibold" style="font-size: 0.76rem;">
                                         <th class="ps-3 py-2">Member</th>
-                                        <th class="py-2 text-center" style="width: 44px;">Mon</th>
-                                        <th class="py-2 text-center" style="width: 44px;">Tue</th>
-                                        <th class="py-2 text-center" style="width: 44px;">Wed</th>
-                                        <th class="py-2 text-center" style="width: 44px;">Thu</th>
-                                        <th class="py-2 text-center" style="width: 44px;">Fri</th>
+                                        @foreach (var d in teamWeek)
+                                        {
+                                            <th class="py-2 text-center" style="width: 44px;">@d.ToString().Substring(0, 3)</th>
+                                        }
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -408,7 +411,7 @@
                                                     </div>
                                                 </div>
                                             </td>
-                                            @for (int day = 0; day < 5; day++)
+                                            @for (int day = 0; day < teamWeek.Count; day++)
                                             {
                                                 var code = m.WeeklyStatusCodes.ContainsKey(day) ? m.WeeklyStatusCodes[day] : "-";
                                                 var pillClass = code switch
@@ -416,6 +419,7 @@
                                                     "P" => "bg-success-subtle text-success border-success-subtle",
                                                     "L" => "bg-primary-subtle text-primary border-primary-subtle",
                                                     "A" => "bg-danger-subtle text-danger border-danger-subtle",
+                                                    "HD" => "bg-info-subtle text-info-emphasis border-info-subtle",
                                                     "W" => "bg-light text-muted border-light-subtle",
                                                     "H" => "bg-warning-subtle text-warning-emphasis border-warning-subtle",
                                                     _ => "bg-light text-muted"
@@ -506,6 +510,10 @@
                                         cellClass += " cal-cell-late";
                                         tooltipText += $" - Late ({att.WorkedHours})";
                                         break;
+                                    case Hrms.Attendance.Domain.Enums.AttendanceStatus.HalfDay:
+                                        cellClass += " cal-cell-late";
+                                        tooltipText += $" - Half day ({att.WorkedHours})";
+                                        break;
                                     case Hrms.Attendance.Domain.Enums.AttendanceStatus.OnLeave:
                                         cellClass += " cal-cell-leave";
                                         tooltipText += " - On Leave";
@@ -540,6 +548,9 @@
                     <div class="d-flex flex-wrap align-items-center justify-content-between mt-3 pt-2 border-top text-muted" style="font-size: 0.72rem;">
                         <span class="d-inline-flex align-items-center gap-1">
                             <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background-color: #10b981;"></span> Present
+                        </span>
+                        <span class="d-inline-flex align-items-center gap-1">
+                            <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background-color: #dc2626;"></span> Absent
                         </span>
                         <span class="d-inline-flex align-items-center gap-1">
                             <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background-color: #f59e0b;"></span> Holiday

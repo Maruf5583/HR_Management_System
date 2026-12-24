@@ -27,6 +27,8 @@ public class DailySheetRowViewModel
     public int LateMinutes { get; set; }
     public int WorkedMinutes { get; set; }
     public AttendanceStatus Status { get; set; }
+    /// <summary>Today or later with no check-in: shown as "Not in yet", not as absent.</summary>
+    public bool NotInYet { get; set; }
     public string? Note { get; set; }
     public string? ShiftName { get; set; }
     public TimeSpan? ShiftStartTime { get; set; }

@@ -50,6 +50,45 @@ public class SettingsService : ISettingsService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task SetValuesAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken = default)
+    {
+        if (values.Count == 0) return;
+
+        var keys = values.Keys.ToList();
+        var existing = await _context.Settings.Where(s => keys.Contains(s.SettingKey)).ToListAsync(cancellationToken);
+        var now = _clock.UtcNow;
+        var oldValues = new Dictionary<string, string>();
+
+        foreach (var (key, value) in values)
+        {
+            var setting = existing.FirstOrDefault(s => s.SettingKey == key);
+            if (setting == null)
+            {
+                setting = new Setting { SettingId = Guid.NewGuid(), SettingKey = key };
+                _context.Settings.Add(setting);
+            }
+
+            oldValues[key] = setting.ValueText;
+            setting.ValueText = value;
+            setting.UpdatedAtUtc = now;
+            setting.UpdatedByUserId = _currentUser.UserId;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        if (_auditWriter != null)
+        {
+            await _auditWriter.WriteAsync(new AuditLogEntry(
+                Action: "UPDATE",
+                EntityName: "Settings",
+                EntityId: "Global",
+                OldValues: JsonSerializer.Serialize(oldValues),
+                NewValues: JsonSerializer.Serialize(values),
+                UserId: _currentUser.UserId
+            ), cancellationToken);
+        }
+    }
+
     public async Task<Result> UpdateSettingsAsync(UpdateSettingsCommand command, CancellationToken cancellationToken = default)
     {
         var validation = await _validator.ValidateAsync(command, cancellationToken);

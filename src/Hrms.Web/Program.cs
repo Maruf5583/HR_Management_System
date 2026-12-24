@@ -29,6 +29,9 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
+// Show money in Taka everywhere
+BangladeshCurrency.Apply();
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Database & Persistence
@@ -139,6 +142,7 @@ builder.Services.AddScoped<IdentitySeeder>();
 
 // MVC Controllers with Views
 builder.Services.AddScoped<PendingApprovals>();
+builder.Services.AddScoped<ChartColorService>();
 builder.Services.AddControllersWithViews(options => options.Filters.Add<NotificationFilter>());
 
 var app = builder.Build();

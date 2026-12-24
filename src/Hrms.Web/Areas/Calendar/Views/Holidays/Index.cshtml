@@ -573,6 +573,8 @@
             const countBadge = document.getElementById('selectedCountBadge');
             const modalCount = document.getElementById('modalSelectedCount');
 
+            const onPage = () => Array.from(checkboxes).filter(cb => !cb.closest('tr').classList.contains('pg-hidden'));
+
             function updateBulkDeleteState() {
                 const checked = document.querySelectorAll('.holiday-checkbox:checked');
                 const checkedCount = checked.length;
@@ -589,14 +591,16 @@
                 if (modalCount) modalCount.textContent = checkedCount;
 
                 if (selectAll) {
-                    selectAll.checked = checkboxes.length > 0 && checkedCount === checkboxes.length;
-                    selectAll.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+                    const page = onPage();
+                    selectAll.checked = page.length > 0 && page.every(cb => cb.checked);
+                    selectAll.indeterminate = !selectAll.checked && checkedCount > 0;
                 }
             }
 
             if (selectAll) {
                 selectAll.addEventListener('change', function () {
-                    checkboxes.forEach(cb => cb.checked = selectAll.checked);
+                    // only the rows on screen, so nothing unseen is picked for deletion
+                    onPage().forEach(cb => cb.checked = selectAll.checked);
                     updateBulkDeleteState();
                 });
             }

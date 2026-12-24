@@ -220,6 +220,7 @@ public class ExcelExportService : IExcelExportService
             ws.Cell(r, 8).Value = item.DesignationTitle;
             ws.Cell(r, 9).Value = item.GradeCode;
             ws.Cell(r, 10).Value = item.Salary;
+            ws.Cell(r, 10).Style.NumberFormat.Format = "\"৳\"#,##0.00";
             ws.Cell(r, 11).Value = item.JoinDate.ToString("yyyy-MM-dd");
             ws.Cell(r, 12).Value = item.EmploymentType.ToString();
             ws.Cell(r, 13).Value = item.Status.ToString();

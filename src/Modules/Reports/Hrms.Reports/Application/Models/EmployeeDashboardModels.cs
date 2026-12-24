@@ -109,3 +109,12 @@ public record EmployeeRecentAttendanceDto(
     AttendanceStatus Status,
     string StatusText
 );
+
+public record EmployeeMonthAttendanceDto(
+    DateOnly Month,
+    int Present,
+    int Late,
+    int HalfDay,
+    int Absent,
+    int OnLeave
+);

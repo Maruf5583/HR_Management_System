@@ -41,7 +41,7 @@
 
     <!-- PROBATION CARD -->
     <div class="col-6 col-xl-3">
-        <div class="card border-0 shadow-xs p-3 h-100 kpi-filter-card @(Model.ProbationCount == 0 ? "opacity-75" : "")" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important; cursor: pointer;" onclick="setEmployeeClientFilter('status', 'Probation', 'Probation', null)" title="Filter: Probation Employees">
+        <div class="card border-0 shadow-xs p-3 h-100 kpi-filter-card @(Model.ProbationCount == 0 ? "opacity-75" : "")" style="border-radius: 12px; background: #ffffff; border: 1px solid #eaecf0 !important; cursor: pointer;" onclick="setEmployeeClientFilter('type', 'Probation', 'Probation', null)" title="Filter: Probation Employees">
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <span class="text-secondary small fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">Probation</span>
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-medium" style="font-size: 0.68rem;">Review Due</span>
@@ -69,7 +69,7 @@
     <!-- Search Box -->
     <div class="table-search-box" style="min-width: 240px;">
         <i class="bi bi-search search-icon"></i>
-        <input type="text" name="Search" id="employeeSearchInput" value="@Model.Filter.Search" class="table-search-input" placeholder="Filter by name, code or email..." oninput="filterEmployeesRealtime()" autocomplete="off" />
+        <input type="text" name="Search" id="employeeSearchInput" value="@Model.Filter.Search" class="table-search-input" placeholder="Filter by name, code or email..." data-live-search autocomplete="off" />
     </div>
 
     <!-- Hidden Filter Inputs -->
@@ -248,7 +248,7 @@
 
     <div class="card-body p-0">
         <div class="table-responsive" style="min-height: 250px;">
-            <table class="table table-hover align-middle mb-0 table-sticky-first">
+            <table data-server-paged class="table table-hover align-middle mb-0 table-sticky-first">
                 <thead style="background-color: #f8fafc; border-bottom: 1px solid #eaecf0;">
                     <tr class="text-secondary small fw-semibold" style="font-size: 0.78rem; letter-spacing: 0.01em;">
                         <th class="ps-3 py-2.5" style="width: 40px;">
@@ -547,115 +547,12 @@
             });
         }
 
-        let currentDeptText = '';
-        function setEmployeeClientFilter(type, val, label, el) {
-            let inputId = '';
-            let btnId = '';
-
-            if (type === 'dept') {
-                inputId = 'filterDepartmentInput';
-                btnId = 'empDeptBtn';
-                currentDeptText = val ? label.trim().toLowerCase() : '';
-            } else if (type === 'status') {
-                inputId = 'filterStatusInput';
-                btnId = 'empStatusBtn';
-            } else if (type === 'type') {
-                inputId = 'filterEmpTypeInput';
-                btnId = 'empTypeBtn';
-            }
-
-            const input = document.getElementById(inputId);
+        // Filtering happens on the server, so it covers every page and not just this one
+        function setEmployeeClientFilter(type, val) {
+            const ids = { dept: 'filterDepartmentInput', status: 'filterStatusInput', type: 'filterEmpTypeInput' };
+            const input = document.getElementById(ids[type]);
             if (input) input.value = val;
-
-            const btn = document.getElementById(btnId);
-            if (btn) {
-                const span = btn.querySelector('span');
-                if (span) span.textContent = label;
-                if (val) {
-                    btn.classList.add('is-filtered');
-                } else {
-                    btn.classList.remove('is-filtered');
-                }
-            }
-
-            if (el) {
-                const parentUl = el.closest('.filter-dropdown-list');
-                if (parentUl) {
-                    parentUl.querySelectorAll('.dropdown-item').forEach(item => {
-                        item.classList.remove('active');
-                        const checkIcon = item.querySelector('.bi-check2');
-                        if (checkIcon) checkIcon.remove();
-                    });
-                    el.classList.add('active');
-                    const check = document.createElement('i');
-                    check.className = 'bi bi-check2 ms-auto';
-                    el.appendChild(check);
-                }
-            }
-
-            filterEmployeesRealtime();
-        }
-
-        function filterEmployeesRealtime() {
-            const query = (document.getElementById('employeeSearchInput')?.value || '').trim().toLowerCase();
-            const deptVal = (document.getElementById('filterDepartmentInput')?.value || '').trim();
-            const statusVal = (document.getElementById('filterStatusInput')?.value || '').trim();
-            const typeVal = (document.getElementById('filterEmpTypeInput')?.value || '').trim();
-
-            if (deptVal && !currentDeptText) {
-                const btnSpan = document.querySelector('#empDeptBtn span');
-                if (btnSpan && btnSpan.textContent.trim() !== 'All Departments') {
-                    currentDeptText = btnSpan.textContent.trim().toLowerCase();
-                }
-            }
-
-            const rows = document.querySelectorAll('tbody tr.employee-row');
-            let visibleCount = 0;
-
-            rows.forEach(row => {
-                const searchData = (row.getAttribute('data-search') || '').toLowerCase();
-                const rowDept = (row.getAttribute('data-dept') || '').toLowerCase();
-                const rowStatus = row.getAttribute('data-status') || '';
-                const rowType = row.getAttribute('data-type') || '';
-
-                const matchesSearch = !query || searchData.includes(query);
-                const matchesDept = !deptVal || !currentDeptText || rowDept === currentDeptText;
-                const matchesStatus = !statusVal || rowStatus === statusVal;
-                const matchesType = !typeVal || rowType === typeVal;
-
-                if (matchesSearch && matchesDept && matchesStatus && matchesType) {
-                    row.style.display = '';
-                    visibleCount++;
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-
-            const noResultsRow = document.getElementById('noEmployeeClientResultsRow');
-            if (noResultsRow) {
-                if (visibleCount === 0 && rows.length > 0) {
-                    noResultsRow.classList.remove('d-none');
-                } else {
-                    noResultsRow.classList.add('d-none');
-                }
-            }
-
-            const counterEl = document.getElementById('employeesRecordsCounter');
-            if (counterEl) {
-                counterEl.textContent = visibleCount;
-            }
-
-            const resetBtn = document.getElementById('resetEmployeesFiltersBtn');
-            if (resetBtn) {
-                const isFiltered = query || deptVal || statusVal || typeVal;
-                if (isFiltered) {
-                    resetBtn.classList.remove('d-none');
-                    resetBtn.classList.add('d-flex');
-                } else {
-                    resetBtn.classList.remove('d-flex');
-                    resetBtn.classList.add('d-none');
-                }
-            }
+            document.getElementById('employeesFilterForm').submit();
         }
 
         // Interactive Slide-Over Drawer

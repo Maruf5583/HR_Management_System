@@ -3,14 +3,16 @@
     if (!window.ApexCharts) return;
 
     const palette = ['#25a194', '#ff7a2c', '#ab0ce0', '#00c31d', '#2b55ff', '#04b4ff', '#dc2626', '#9aa4b2'];
-    const number = value => Number(value).toLocaleString('en-US', { maximumFractionDigits: 1 });
-    const short = value => Math.abs(value) >= 1000000 ? number(value / 1000000) + 'M'
-        : Math.abs(value) >= 1000 ? number(value / 1000) + 'K' : number(value);
+    // en-IN groups the Bangladeshi way (12,34,567)
+    const number = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 1 });
+    const short = value => Math.abs(value) >= 1e7 ? number(value / 1e7) + 'Cr'
+        : Math.abs(value) >= 1e5 ? number(value / 1e5) + 'L'
+        : Math.abs(value) >= 1e3 ? number(value / 1e3) + 'K' : number(value);
 
     function options(spec) {
         const format = spec.money ? value => '৳' + number(value) : number;
         const base = {
-            chart: { fontFamily: 'Inter, sans-serif', toolbar: { show: false }, zoom: { enabled: false }, height: 300 },
+            chart: { fontFamily: 'Inter, sans-serif', toolbar: { show: false }, zoom: { enabled: false }, height: spec.height || 300 },
             colors: spec.colors || (spec.series.some(s => s.color) ? spec.series.map((s, i) => s.color || palette[i]) : palette),
             dataLabels: { enabled: false },
             legend: { position: 'top', markers: { radius: 2 } },
@@ -50,7 +52,8 @@
             base.stroke = { curve: 'smooth', width: 3 };
             base.fill = { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.02 } };
         } else {
-            base.plotOptions = { bar: { horizontal, borderRadius: 3, columnWidth: spec.labels.length < 5 ? '30%' : '55%', barHeight: '55%' } };
+            base.plotOptions = { bar: { horizontal, borderRadius: 3, columnWidth: spec.labels.length < 5 ? '30%' : '55%', barHeight: '55%', distributed: !!spec.distributed } };
+            if (spec.distributed) base.legend = { show: false };
         }
         if (horizontal) {
             base.xaxis.labels = { formatter: value => spec.money ? short(value) : number(value) };

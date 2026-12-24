@@ -2,6 +2,7 @@ using FluentValidation;
 using Hrms.Attendance.Application.Abstractions;
 using Hrms.Attendance.Application.Models;
 using Hrms.Attendance.Domain.Entities;
+using Hrms.Attendance.Domain.Enums;
 using Hrms.Attendance.Domain.Services;
 using Hrms.Calendar.Contracts;
 using Hrms.Leave.Contracts;
@@ -120,7 +121,17 @@ public class SaveDailySheetHandler : ISaveDailySheetHandler
                 isWorkdayComplete: isWorkdayComplete
             );
 
-            if (existingRecords.TryGetValue(item.EmployeeId, out var record))
+            existingRecords.TryGetValue(item.EmployeeId, out var record);
+
+            // Today is not over: a blank row means "not in yet", not "absent". It also must not
+            // erase a check-in the employee made after the sheet was opened.
+            bool blankToday = !item.CheckInTime.HasValue && workDate >= todayLocal && calc.Status == AttendanceStatus.Absent;
+            if (blankToday && (record?.CheckInUtc != null || (record == null && string.IsNullOrWhiteSpace(item.Note))))
+            {
+                continue;
+            }
+
+            if (record != null)
             {
                 record.ShiftVersionId = calc.ShiftVersionId;
                 record.CheckInUtc = inUtc;
