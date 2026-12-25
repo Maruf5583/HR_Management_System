@@ -59,5 +59,7 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# Secrets and editor settings (never commit; .vscode was used by malware)
 config.bat
 node_modules
